@@ -1,0 +1,118 @@
+import React, { createContext, useContext, useMemo, useState, useEffect, useRef, useCallback } from 'react';
+import * as reviewService from '../services/reviewService';
+
+const ReviewContext = createContext(null);
+
+export const ReviewProvider = ({ children }) => {
+  // Map of productId -> { rating: number, count: number, reviews: Array }
+  const [store, setStore] = useState({});
+  const storeRef = useRef(store);
+  // Track which products are currently being fetched to prevent duplicate calls
+  const fetchingProducts = useRef(new Set());
+
+  useEffect(() => {
+    storeRef.current = store;
+  }, [store]);
+
+  const addReview = useCallback(async (productId, rating, text, orderId) => {
+    try {
+      const review = await reviewService.createReview({
+        productId,
+        rating,
+        text,
+        orderId
+      });
+      
+      // Update local store
+      const existing = storeRef.current[productId] || { rating: 0, count: 0, reviews: [] };
+      const newCount = existing.count + 1;
+      const newAvg = (existing.rating * existing.count + rating) / newCount;
+
+      const newReview = {
+        id: review._id || review.id,
+        rating,
+        text: text?.trim() || '',
+        createdAt: review.createdAt || new Date().toISOString(),
+        farmerId: review.farmerId || null,
+      };
+
+      setStore(prev => ({
+        ...prev,
+        [productId]: {
+          rating: newAvg,
+          count: newCount,
+          reviews: [newReview, ...existing.reviews],
+        },
+      }));
+
+      return review;
+    } catch (error) {
+      throw error;
+    }
+  }, []);
+
+  const getProductReviews = useCallback((productId, forceFetch = false) => {
+    // Return cached data immediately if available and not forcing fetch
+    if (!forceFetch && storeRef.current[productId]) {
+      return storeRef.current[productId];
+    }
+    
+    // Prevent duplicate API calls for the same product
+    if (!forceFetch && fetchingProducts.current.has(productId)) {
+      return storeRef.current[productId] || { rating: 0, count: 0, reviews: [] };
+    }
+    
+    // Fetch from API only if not cached or forceFetch is true
+    // This is async but we return cached data immediately
+    fetchingProducts.current.add(productId);
+    (async () => {
+      try {
+        const response = await reviewService.getProductReviews(productId);
+        
+        if (response.reviews && response.summary) {
+          setStore(prev => ({
+            ...prev,
+            [productId]: {
+              rating: response.summary.averageRating,
+              count: response.summary.totalReviews,
+              reviews: response.reviews.map(r => ({
+                id: r._id || r.id,
+                rating: r.rating,
+                text: r.text,
+                createdAt: r.createdAt,
+                farmerId: r.farmerId || null,
+              })),
+            },
+          }));
+        }
+      } catch (error) {
+        console.error('Error fetching reviews:', error);
+        // Keep cached data if API fails
+      } finally {
+        fetchingProducts.current.delete(productId);
+      }
+    })();
+    
+    // Return cached data immediately (will be updated when API call completes)
+    return storeRef.current[productId] || { rating: 0, count: 0, reviews: [] };
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      addReview,
+      getProductReviews,
+      store,
+    }),
+    [addReview, getProductReviews, store],
+  );
+
+  return (
+    <ReviewContext.Provider value={value}>{children}</ReviewContext.Provider>
+  );
+};
+
+export const useReviews = () => {
+  const ctx = useContext(ReviewContext);
+  if (!ctx) throw new Error('useReviews must be used within ReviewProvider');
+  return ctx;
+};

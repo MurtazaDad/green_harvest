@@ -1,0 +1,30 @@
+# Server Configuration
+PORT=5000
+NODE_ENV=development
+
+# MongoDB Configuration
+# Local MongoDB
+MONGODB_URI=mongodb://localhost:27017/green_harvest
+
+# For MongoDB Atlas (uncomment and use if using cloud database)
+# MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/green_harvest?retryWrites=true&w=majority
+
+# JWT Configuration
+JWT_SECRET=green_harvest_super_secret_jwt_key_2024_change_this_in_production
+JWT_EXPIRE=24h
+JWT_REFRESH_SECRET=green_harvest_refresh_token_secret_2024_change_this
+JWT_REFRESH_EXPIRE=7d
+
+# CORS Configuration
+CORS_ORIGIN=http://localhost:3000
+
+# File Upload Configuration
+MAX_FILE_SIZE=5242880
+UPLOAD_PATH=./uploads
+
+# Email Configuration (Optional - for future use)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_app_password
+
