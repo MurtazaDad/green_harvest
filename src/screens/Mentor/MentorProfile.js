@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,12 +6,17 @@ import {
   SafeAreaView,
   ScrollView,
   FlatList,
-  Animated,
   Pressable,
   Dimensions,
-  Alert,
+  Image,
+  TextInput,
+  ActivityIndicator,
+  Modal,
+  Linking,
 } from 'react-native';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
+import Toast from 'react-native-toast-message';
+import * as userService from '../../services/userService';
 
 const { width } = Dimensions.get('window');
 
@@ -23,80 +28,284 @@ const DEMO_REVIEWS = [
 
 export default function MentorProfile() {
   const route = useRoute();
-  const nav = useNavigation();
   const mentor = route.params || {};
+  const mentorId = mentor._id || mentor.id;
 
-  // ✅ Always use default safe values to avoid undefined text
-  const name = String(mentor.name || 'Unknown Mentor');
-  const emoji = mentor.emoji || '👤';
-  const specialty = String(mentor.specialty || 'Agriculture Expert');
-  const rating = Number(mentor.rating || 4.5);
-  const language = String(mentor.language || 'Language: Hindi');
-  const bio = String(mentor.bio || 'No bio available.');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [mentorData, setMentorData] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [selectedRating, setSelectedRating] = useState(0);
+  const [reviewText, setReviewText] = useState('');
+  const [showImage, setShowImage] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
 
-  const buttonAnim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        setLoading(true);
+        const detail = await userService.getMentorById(mentorId);
+        const reviewData = await userService.getMentorReviews(mentorId);
+        setMentorData(detail);
+        setReviews(reviewData);
+      } catch (error) {
+        Toast.show({
+          type: 'error',
+          text1: 'Mentor Profile',
+          text2: error.message || 'Failed to load mentor details.',
+          position: 'top',
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  const onHireIn = () =>
-    Animated.spring(buttonAnim, { toValue: 0.95, useNativeDriver: true }).start();
-  const onHireOut = () =>
-    Animated.spring(buttonAnim, { toValue: 1, useNativeDriver: true }).start();
+    if (mentorId) {
+      loadData();
+    }
+  }, [mentorId]);
 
-  const onHire = () => {
-    Alert.alert('Mentor Hired!', `You have hired ${name} as your mentor.`);
-    nav.goBack();
+  const onSubmitReview = async () => {
+    if (!selectedRating) {
+      Toast.show({
+        type: 'info',
+        text1: 'Select Rating',
+        text2: 'Please select stars before submitting.',
+        position: 'top',
+      });
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const response = await userService.submitMentorReview(mentorId, selectedRating, reviewText);
+      const reviewData = await userService.getMentorReviews(mentorId);
+      setReviews(reviewData);
+      setMentorData((prev) => ({
+        ...prev,
+        mentorProfile: {
+          ...(prev?.mentorProfile || {}),
+          rating: Number(response.rating || prev?.mentorProfile?.rating || 0),
+          ratingCount: Number(response.ratingCount || prev?.mentorProfile?.ratingCount || 0),
+        },
+      }));
+      setSelectedRating(0);
+      setReviewText('');
+      Toast.show({
+        type: 'success',
+        text1: 'Review Submitted',
+        text2: 'Thanks for your feedback!',
+        position: 'top',
+      });
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Review Failed',
+        text2: error.message || 'Could not submit review.',
+        position: 'top',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const openDialer = () => {
+    const phone = mentorData?.phone || '';
+    if (!phone) {
+      Toast.show({
+        type: 'info',
+        text1: 'Phone',
+        text2: 'Mentor phone number not available.',
+        position: 'top',
+      });
+      return;
+    }
+    Linking.openURL(`tel:${phone}`).catch(() =>
+      Toast.show({
+        type: 'error',
+        text1: 'Phone',
+        text2: 'Unable to open dialer.',
+        position: 'top',
+      })
+    );
+  };
+
+  const openWhatsApp = async () => {
+    const whatsapp = mentorData?.mentorProfile?.whatsapp || mentorData?.phone || '';
+    if (!whatsapp) {
+      Toast.show({
+        type: 'info',
+        text1: 'WhatsApp',
+        text2: 'WhatsApp number not available.',
+        position: 'top',
+      });
+      return;
+    }
+    const digits = String(whatsapp).replace(/\D/g, '');
+    const appUrl = `whatsapp://send?phone=${digits}`;
+    const webUrl = `https://wa.me/${digits}`;
+    const canOpen = await Linking.canOpenURL(appUrl);
+    Linking.openURL(canOpen ? appUrl : webUrl).catch(() =>
+      Toast.show({
+        type: 'error',
+        text1: 'WhatsApp',
+        text2: 'Unable to open WhatsApp.',
+        position: 'top',
+      })
+    );
+  };
+
+  const displayName = String(mentorData?.name || mentor.name || 'Unknown Mentor');
+  const displayPhoto = mentorData?.avatar;
+  const serviceCategory =
+    mentorData?.mentorProfile?.serviceCategory || mentor.specialty || 'Agriculture Services';
+  const ratingValue = Number(mentorData?.mentorProfile?.rating || 0);
+  const ratingCount = Number(mentorData?.mentorProfile?.ratingCount || 0);
+  const location = mentorData?.mentorProfile?.location || 'Location not set';
+  const description = mentorData?.mentorProfile?.bio || 'No description available.';
 
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scrollCont} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
-          <View style={styles.emojiRing}>
-            <Text style={styles.emoji}>{emoji}</Text>
+        {loading && (
+          <View style={styles.loadingRow}>
+            <ActivityIndicator color="#0fbf7f" />
+            <Text style={styles.loadingText}>Loading mentor...</Text>
           </View>
+        )}
+        <View style={styles.card}>
+          <Pressable style={styles.emojiRing} onPress={() => setShowImage(true)}>
+            {displayPhoto ? (
+              <Image source={{ uri: displayPhoto }} style={styles.avatarImage} />
+            ) : (
+              <Text style={styles.emoji}>👤</Text>
+            )}
+          </Pressable>
 
-          <Text style={styles.name}>{name}</Text>
+          <Text style={styles.name}>{displayName}</Text>
 
           <View style={styles.specRow}>
-            <Text style={styles.spec}>{specialty}</Text>
+            <Text style={styles.spec}>{serviceCategory}</Text>
           </View>
 
           <View style={styles.ratingRow}>
-            <Text style={styles.stars}>{'⭐'.repeat(Math.floor(rating))}</Text>
-            <Text style={styles.ratingNum}> {rating.toFixed(1)}</Text>
-            <Text style={styles.audit}> | {language}</Text>
+            <Text style={styles.stars}>{'⭐'.repeat(Math.floor(ratingValue))}</Text>
+            <Text style={styles.ratingNum}> {ratingValue.toFixed(1)}</Text>
+            <Text style={styles.audit}> | {ratingCount} reviews</Text>
           </View>
 
-          <Text style={styles.bio}>{bio}</Text>
+          <Text style={styles.locationText}>📍 {location}</Text>
+          <Text style={styles.bio}>{description}</Text>
+
+          <View style={styles.contactRow}>
+            <Pressable
+              style={({ pressed }) => [styles.phoneBtn, pressed && styles.btnPressed]}
+              onPress={openDialer}
+            >
+              <Text style={styles.phoneText}>Phone</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.whatsBtn, pressed && styles.btnPressed]}
+              onPress={openWhatsApp}
+            >
+              <Text style={styles.whatsText}>WhatsApp</Text>
+            </Pressable>
+          </View>
         </View>
 
-        {/* Reviews */}
-        <Text style={styles.revTitle}>Reviews:</Text>
-        <FlatList
-          data={DEMO_REVIEWS}
-          keyExtractor={(r) => r.id}
-          renderItem={({ item }) => (
-            <View style={styles.revCard}>
-              <Text style={styles.revUser}>{item.user}</Text>
-              <Text style={styles.revStars}>{'⭐'.repeat(item.stars)}</Text>
-              <Text style={styles.revText}>{item.text}</Text>
-            </View>
-          )}
-          contentContainerStyle={styles.revsCont}
-          scrollEnabled={false}
-        />
-
-        {/* Hire Button */}
-        <Animated.View style={[styles.hireBox, { transform: [{ scale: buttonAnim }] }]}>
+        {/* Rate & Review */}
+        <View style={styles.rateCard}>
+          <Text style={styles.rateTitle}>Rate & Review</Text>
+          <View style={styles.rateRow}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Pressable key={star} onPress={() => setSelectedRating(star)}>
+                <Text style={[styles.rateStar, selectedRating >= star && styles.rateStarActive]}>
+                  ★
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <TextInput
+            value={reviewText}
+            onChangeText={setReviewText}
+            placeholder="Write your review..."
+            placeholderTextColor="#94a3b8"
+            style={styles.reviewInput}
+            multiline
+          />
           <Pressable
-            style={({ pressed }) => [styles.hireBtn, pressed && styles.hirePressed]}
-            onPressIn={onHireIn}
-            onPressOut={onHireOut}
-            onPress={onHire}
+            style={({ pressed }) => [
+              styles.rateBtn,
+              submitting && styles.rateBtnDisabled,
+              pressed && styles.rateBtnPressed,
+            ]}
+            onPress={onSubmitReview}
+            disabled={submitting}
           >
-            <Text style={styles.hireLabel}>Hire Mentor</Text>
+            <Text style={styles.rateBtnText}>
+              {submitting ? 'Submitting...' : 'Submit Review'}
+            </Text>
           </Pressable>
-        </Animated.View>
+        </View>
+
+        <Pressable style={styles.reviewsLink} onPress={() => setShowReviews(true)}>
+          <Text style={styles.reviewsLinkText}>View all reviews</Text>
+        </Pressable>
       </ScrollView>
+
+      <Modal visible={showImage} transparent animationType="fade" onRequestClose={() => setShowImage(false)}>
+        <Pressable style={styles.previewBackdrop} onPress={() => setShowImage(false)}>
+          {displayPhoto ? (
+            <Image source={{ uri: displayPhoto }} style={styles.previewImage} resizeMode="contain" />
+          ) : (
+            <Text style={styles.previewPlaceholder}>No Image</Text>
+          )}
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={showReviews}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowReviews(false)}
+      >
+        <View style={styles.reviewsBackdrop}>
+          <View style={styles.reviewsCard}>
+            <View style={styles.reviewsHeader}>
+              <Text style={styles.reviewsTitle}>All Reviews</Text>
+              <Pressable onPress={() => setShowReviews(false)}>
+                <Text style={styles.closeText}>Close</Text>
+              </Pressable>
+            </View>
+            <FlatList
+              data={reviews}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <View style={styles.reviewRow}>
+                  <View style={styles.reviewAvatar}>
+                    {item.reviewerAvatar ? (
+                      <Image source={{ uri: item.reviewerAvatar }} style={styles.reviewAvatarImg} />
+                    ) : (
+                      <Text style={styles.reviewAvatarText}>👤</Text>
+                    )}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.revUser}>{item.reviewerName}</Text>
+                    <Text style={styles.revStars}>{'⭐'.repeat(item.rating)}</Text>
+                    <Text style={styles.revText}>{item.text || 'No review text'}</Text>
+                  </View>
+                </View>
+              )}
+              ListEmptyComponent={
+                <View style={styles.emptyReviews}>
+                  <Text style={styles.emptyText}>No reviews yet</Text>
+                </View>
+              }
+              contentContainerStyle={styles.revsCont}
+            />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -106,6 +315,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f3fcfb',
   },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#e6fff5',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  loadingText: { color: '#0f766e', fontWeight: '700' },
   scrollCont: {
     minHeight: 600,
     alignItems: 'center',
@@ -133,8 +353,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 11,
     backgroundColor: '#e2fff0',
+    overflow: 'hidden',
   },
   emoji: { fontSize: 43 },
+  avatarImage: { width: '100%', height: '100%' },
   name: { fontWeight: '900', fontSize: 24, color: '#11806a', marginBottom: 1, textAlign: 'center' },
   specRow: { marginVertical: 2, flexDirection: 'row', alignItems: 'center' },
   spec: { color: '#0fbf7f', fontWeight: '800', fontSize: 15, textAlign: 'center' },
@@ -142,39 +364,121 @@ const styles = StyleSheet.create({
   stars: { fontSize: 16, color: '#e7bb48', marginTop: 1 },
   ratingNum: { fontWeight: '700', fontSize: 16, color: '#1f3d36', marginLeft: 2 },
   audit: { marginLeft: 10, color: '#02967b', fontSize: 13 },
+  locationText: { marginTop: 6, color: '#64748b', fontWeight: '600' },
   bio: { color: '#666', fontSize: 15, marginTop: 6, marginBottom: 5, textAlign: 'center' },
-  revTitle: {
-    color: '#097a68',
-    fontWeight: 'bold',
-    fontSize: 17,
-    marginTop: 4,
-    marginBottom: 6,
-    alignSelf: 'flex-start',
-    marginLeft: 23,
+  contactRow: { flexDirection: 'row', gap: 10, marginTop: 14, width: '100%' },
+  phoneBtn: {
+    flex: 1,
+    backgroundColor: '#0f172a',
+    paddingVertical: 12,
+    borderRadius: 16,
+    alignItems: 'center',
   },
-  revsCont: {
-    marginBottom: 10,
-    paddingHorizontal: 8,
+  whatsBtn: {
+    flex: 1,
+    backgroundColor: '#22c55e',
+    paddingVertical: 12,
+    borderRadius: 16,
+    alignItems: 'center',
   },
-  revCard: {
-    backgroundColor: '#d4fdeb',
-    borderRadius: 14,
-    marginBottom: 9,
-    padding: 13,
-    width: width * 0.87,
+  phoneText: { color: '#fff', fontWeight: '800' },
+  whatsText: { color: '#fff', fontWeight: '800' },
+  btnPressed: { opacity: 0.85 },
+  rateCard: {
+    width: width * 0.9,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 12,
+    elevation: 3,
+    shadowColor: '#077c71',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
   },
-  revUser: { fontWeight: '700', color: '#087f53', fontSize: 14 },
-  revStars: { fontSize: 13, color: '#d9a421', letterSpacing: -1, marginBottom: 2 },
-  revText: { color: '#333', fontSize: 13 },
-  hireBox: { marginTop: 24, alignItems: 'center', justifyContent: 'center', width: '100%' },
-  hireBtn: {
+  rateTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginBottom: 10 },
+  rateRow: { flexDirection: 'row', gap: 6, marginBottom: 12 },
+  rateStar: { fontSize: 28, color: '#cbd5e1' },
+  rateStarActive: { color: '#f59e0b' },
+  reviewInput: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    fontSize: 14,
+    color: '#0f172a',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    minHeight: 90,
+    textAlignVertical: 'top',
+    marginBottom: 12,
+  },
+  rateBtn: {
     backgroundColor: '#0fbf7f',
-    borderRadius: 25,
-    paddingHorizontal: 55,
-    paddingVertical: 15,
-    elevation: 6,
-    marginTop: 6,
+    borderRadius: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
   },
-  hireLabel: { color: 'white', fontWeight: '900', fontSize: 18, letterSpacing: 1 },
-  hirePressed: { backgroundColor: '#16e6a1', opacity: 0.8 },
+  rateBtnText: { color: '#fff', fontWeight: '800' },
+  rateBtnPressed: { opacity: 0.85 },
+  rateBtnDisabled: { opacity: 0.6 },
+  reviewsLink: {
+    marginTop: 4,
+    backgroundColor: '#e0f2fe',
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+  reviewsLinkText: { color: '#075985', fontWeight: '800' },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  previewImage: { width: '100%', height: '100%' },
+  previewPlaceholder: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  reviewsBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'flex-end',
+  },
+  reviewsCard: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '80%',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 20,
+  },
+  reviewsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  reviewsTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
+  closeText: { color: '#0ea5e9', fontWeight: '800' },
+  reviewRow: { flexDirection: 'row', gap: 10, paddingVertical: 12 },
+  reviewAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#e2fff0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  reviewAvatarImg: { width: 40, height: 40, borderRadius: 20 },
+  reviewAvatarText: { fontSize: 18 },
+  revUser: { fontWeight: '800', color: '#0f172a' },
+  revStars: { fontSize: 12, color: '#f59e0b', marginTop: 2 },
+  revText: { color: '#334155', fontSize: 13, marginTop: 4 },
+  revsCont: { paddingVertical: 12 },
+  emptyReviews: { paddingVertical: 20, alignItems: 'center' },
+  emptyText: { color: '#64748b', fontWeight: '600' },
 });

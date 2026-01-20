@@ -9,6 +9,7 @@ import {
   Image,
   Switch,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useNavigation } from '@react-navigation/native';
@@ -22,8 +23,10 @@ export default function SellerProfile() {
   const { user, refreshUser } = useAuthContext();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
   const [sellerStats, setSellerStats] = useState(null);
+  const [showAvatarPreview, setShowAvatarPreview] = useState(false);
 
   const [profile, setProfile] = useState({
     shop: '',
@@ -131,9 +134,6 @@ export default function SellerProfile() {
       };
       
       await userService.updateProfile(profileData);
-      if (draft.avatar && draft.avatar !== profile.avatar) {
-        await userService.updateAvatar(draft.avatar);
-      }
       await refreshUser();
       setProfile(draft);
       setEditing(false);
@@ -167,7 +167,7 @@ export default function SellerProfile() {
         quality: 0.7,
         includeBase64: false,
       },
-      response => {
+      async response => {
         if (response.didCancel) {
           return;
         }
@@ -181,15 +181,42 @@ export default function SellerProfile() {
           return;
         }
         const asset = response.assets && response.assets[0];
-        if (asset?.uri) {
-          setDraft(prev => ({ ...prev, avatar: asset.uri }));
-        } else {
+        if (!asset?.uri) {
           Toast.show({
             type: 'error',
             text1: 'Error',
             text2: 'No image selected.',
             position: 'top',
           });
+          return;
+        }
+
+        try {
+          setAvatarUploading(true);
+          const fileName = asset.fileName || `avatar_${Date.now()}.jpg`;
+          const formData = new FormData();
+          formData.append('avatar', {
+            uri: asset.uri,
+            name: fileName,
+            type: asset.type || 'image/jpeg',
+          });
+          const avatarUrl = await userService.uploadAvatar(formData);
+          setDraft((prev) => ({ ...prev, avatar: avatarUrl }));
+          Toast.show({
+            type: 'success',
+            text1: 'Photo Updated',
+            text2: 'Profile photo uploaded successfully.',
+            position: 'top',
+          });
+        } catch (error) {
+          Toast.show({
+            type: 'error',
+            text1: 'Upload Failed',
+            text2: error.message || 'Failed to upload image.',
+            position: 'top',
+          });
+        } finally {
+          setAvatarUploading(false);
         }
       },
     );
@@ -227,10 +254,12 @@ export default function SellerProfile() {
       <View style={styles.headerCard}>
         <View style={styles.avatarRow}>
           <View style={styles.avatarContainer}>
-            <Image 
-              source={{ uri: editing ? (draft.avatar || profile.avatar) : profile.avatar }} 
-              style={styles.avatar} 
-            />
+            <Pressable onPress={() => setShowAvatarPreview(true)}>
+              <Image
+                source={{ uri: editing ? (draft.avatar || profile.avatar) : profile.avatar }}
+                style={styles.avatar}
+              />
+            </Pressable>
             {editing && (
               <Pressable style={styles.avatarEditBtn} onPress={handlePickImage}>
                 <Text style={styles.avatarEditText}>📷</Text>
@@ -312,6 +341,24 @@ export default function SellerProfile() {
           </Pressable>
         )}
       </View>
+
+      <Modal
+        visible={showAvatarPreview}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAvatarPreview(false)}
+      >
+        <View style={styles.previewBackdrop}>
+          <Pressable style={styles.previewClose} onPress={() => setShowAvatarPreview(false)}>
+            <Text style={styles.previewCloseText}>✕</Text>
+          </Pressable>
+          <Image
+            source={{ uri: editing ? (draft.avatar || profile.avatar) : profile.avatar }}
+            style={styles.previewImage}
+            resizeMode="contain"
+          />
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -433,6 +480,33 @@ const styles = StyleSheet.create({
     backgroundColor: '#d32f2f',
   },
   logoutText: { color: '#fff', fontWeight: '700' },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.95)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  previewImage: {
+    width: '92%',
+    height: '80%',
+  },
+  previewClose: {
+    position: 'absolute',
+    top: 28,
+    right: 20,
+    zIndex: 2,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 18,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewCloseText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+  },
   center: {
     flex: 1,
     justifyContent: 'center',

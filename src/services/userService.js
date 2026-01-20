@@ -40,6 +40,18 @@ export const updateAvatar = async (avatarUrl) => {
   }
 };
 
+// Upload avatar file
+export const uploadAvatar = async (formData) => {
+  try {
+    const response = await api.post('/users/avatar/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.avatar;
+  } catch (error) {
+    throw new Error(error.message || 'Failed to upload avatar');
+  }
+};
+
 // Change password
 export const changePassword = async (currentPassword, newPassword) => {
   try {
@@ -47,6 +59,56 @@ export const changePassword = async (currentPassword, newPassword) => {
     return true;
   } catch (error) {
     throw new Error(error.message || 'Failed to change password');
+  }
+};
+
+// Get mentors list
+export const getMentors = async (params = {}) => {
+  try {
+    const response = await api.get('/users/mentors', { params });
+    return response.mentors || [];
+  } catch (error) {
+    throw new Error(error.message || 'Failed to load mentors');
+  }
+};
+
+// Get mentor detail
+export const getMentorById = async (mentorId) => {
+  try {
+    const response = await api.get(`/users/mentors/${mentorId}`);
+    return response.mentor;
+  } catch (error) {
+    throw new Error(error.message || 'Failed to load mentor');
+  }
+};
+
+// Get mentor reviews
+export const getMentorReviews = async (mentorId) => {
+  try {
+    const response = await api.get(`/users/mentors/${mentorId}/reviews`);
+    return response.reviews || [];
+  } catch (error) {
+    throw new Error(error.message || 'Failed to load reviews');
+  }
+};
+
+// Submit mentor review
+export const submitMentorReview = async (mentorId, rating, text) => {
+  try {
+    const response = await api.post(`/users/mentors/${mentorId}/reviews`, { rating, text });
+    return response;
+  } catch (error) {
+    throw new Error(error.message || 'Failed to submit review');
+  }
+};
+
+// Rate mentor
+export const rateMentor = async (mentorId, rating) => {
+  try {
+    const response = await api.post(`/users/mentors/${mentorId}/rating`, { rating });
+    return response;
+  } catch (error) {
+    throw new Error(error.message || 'Failed to submit rating');
   }
 };
 

@@ -1,72 +1,98 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList } from 'react-native';
-
-const DEMO_REVIEWS = [
-  {
-    id: 'REV001',
-    name: 'Ayesha Khan',
-    rating: 5,
-    date: '2 days ago',
-    comment: 'Very clear guidance. My crop improved in just one week.',
-  },
-  {
-    id: 'REV002',
-    name: 'Hassan Ali',
-    rating: 4,
-    date: '1 week ago',
-    comment: 'Helpful and practical advice. Explained everything patiently.',
-  },
-  {
-    id: 'REV003',
-    name: 'Meena',
-    rating: 5,
-    date: '2 weeks ago',
-    comment: 'Great mentor! Provided a full fertilizer plan.',
-  },
-  {
-    id: 'REV004',
-    name: 'Bilal Ahmed',
-    rating: 4,
-    date: '3 weeks ago',
-    comment: 'Good insights, especially on soil testing.',
-  },
-];
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, FlatList, ActivityIndicator, Image } from 'react-native';
+import Toast from 'react-native-toast-message';
+import * as userService from '../../services/userService';
 
 const buildSummary = (reviews) => {
-  const total = reviews.length || 1;
+  const total = reviews.length || 0;
   const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
-  const avg = sum / total;
+  const avg = total ? sum / total : 0;
   const counts = [5, 4, 3, 2, 1].map((star) => ({
     star,
     count: reviews.filter((r) => r.rating === star).length,
   }));
-  return { avg, total: reviews.length, counts };
+  return { avg, total, counts };
 };
 
 export default function MentorReviews() {
-  const summary = useMemo(() => buildSummary(DEMO_REVIEWS), []);
+  const [reviews, setReviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadReviews = async () => {
+      try {
+        setLoading(true);
+        const profile = await userService.getProfile();
+        const mentorId = profile?._id;
+        if (!mentorId) {
+          throw new Error('Mentor profile not found.');
+        }
+        const data = await userService.getMentorReviews(mentorId);
+        setReviews(data);
+      } catch (error) {
+        Toast.show({
+          type: 'error',
+          text1: 'Reviews',
+          text2: error.message || 'Failed to load reviews.',
+          position: 'top',
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadReviews();
+  }, []);
+
+  const summary = useMemo(() => buildSummary(reviews), [reviews]);
+
+  const formatDate = (value) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString();
+  };
 
   const renderItem = ({ item }) => (
     <View style={styles.reviewCard}>
       <View style={styles.reviewHeader}>
+        <View style={styles.reviewAvatar}>
+          {item.reviewerAvatar ? (
+            <Image source={{ uri: item.reviewerAvatar }} style={styles.reviewAvatarImg} />
+          ) : (
+            <Text style={styles.reviewAvatarText}>👤</Text>
+          )}
+        </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.reviewName}>{item.name}</Text>
-          <Text style={styles.reviewDate}>{item.date}</Text>
+          <Text style={styles.reviewName}>{item.reviewerName || 'User'}</Text>
+          <Text style={styles.reviewDate}>{formatDate(item.createdAt)}</Text>
         </View>
         <Text style={styles.reviewStars}>{'⭐'.repeat(item.rating)}</Text>
       </View>
-      <Text style={styles.reviewText}>{item.comment}</Text>
+      <Text style={styles.reviewText}>{item.text || 'No review text'}</Text>
     </View>
   );
 
   return (
     <SafeAreaView style={styles.safe}>
       <FlatList
-        data={DEMO_REVIEWS}
+        data={reviews}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.emptyBox}>
+              <ActivityIndicator color="#24607a" />
+              <Text style={styles.emptyText}>Loading reviews...</Text>
+            </View>
+          ) : (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyText}>No reviews yet</Text>
+            </View>
+          )
+        }
         ListHeaderComponent={
           <View style={styles.summaryCard}>
             <View style={styles.summaryTop}>
@@ -149,8 +175,20 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  reviewAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#e2fff0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewAvatarImg: { width: 36, height: 36, borderRadius: 18 },
+  reviewAvatarText: { fontSize: 16 },
   reviewName: { fontWeight: '900', color: '#0f172a', fontSize: 15 },
   reviewDate: { marginTop: 2, color: '#64748b', fontSize: 12, fontWeight: '600' },
   reviewStars: { color: '#f59e0b', fontSize: 14 },
   reviewText: { marginTop: 8, color: '#334155', fontSize: 13, lineHeight: 18 },
+  emptyBox: { paddingVertical: 30, alignItems: 'center' },
+  emptyText: { marginTop: 8, color: '#64748b', fontWeight: '700' },
 });

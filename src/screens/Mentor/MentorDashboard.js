@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, Pressable, Platform } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, Pressable, Platform, BackHandler, Alert } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import MentorAccount from './MentorAccount';
 import MentorReviews from './MentorReviews';
 
@@ -22,6 +23,31 @@ export default function MentorDashboard() {
     if (activeTab === 'reviews') return <MentorReviews />;
     return <MentorAccount />;
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (activeTab !== 'profile') {
+          setActiveTab('profile');
+          return true;
+        }
+
+        Alert.alert(
+          'Close App',
+          'Are you sure to close this app?',
+          [
+            { text: 'No', style: 'cancel' },
+            { text: 'Yes', onPress: () => BackHandler.exitApp() },
+          ],
+          { cancelable: true }
+        );
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [activeTab])
+  );
 
   return (
     <SafeAreaView style={styles.safe}>

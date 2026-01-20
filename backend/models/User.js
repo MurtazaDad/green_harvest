@@ -92,12 +92,18 @@ const userSchema = new mongoose.Schema({
     expertise: [String],
     experience: Number,
     rating: { type: Number, default: 0, min: 0, max: 5 },
+    ratingCount: { type: Number, default: 0 },
+    ratingSum: { type: Number, default: 0 },
     totalCalls: { type: Number, default: 0 },
     availability: {
       days: [String],
       timeSlots: [String]
     },
     bio: String,
+    whatsapp: String,
+    location: String,
+    serviceCategory: String,
+    isAvailable: { type: Boolean, default: true },
     certifications: [String]
   },
   
@@ -126,12 +132,6 @@ const userSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now, index: true },
   updatedAt: { type: Date, default: Date.now }
 });
-
-// Indexes
-userSchema.index({ email: 1 }, { unique: true });
-userSchema.index({ phone: 1 }, { unique: true });
-userSchema.index({ role: 1 });
-userSchema.index({ isActive: 1 });
 
 // Hash password before saving
 userSchema.pre('save', async function(next) {

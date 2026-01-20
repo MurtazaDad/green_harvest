@@ -9,13 +9,13 @@ const getApiBaseUrl = () => {
     if (Platform.OS === 'android') {
       // Android emulator uses 10.0.2.2 to access host machine's localhost
       // For physical device, replace with your computer's IP address (e.g., 'http://192.168.1.100:5000/api')
-      return 'http://192.168.1.12:5000/api';
+      return 'https://m9vs3vjx-5000.asse.devtunnels.ms/api';
     } else if (Platform.OS === 'ios') {
       // iOS simulator can use localhost
       return 'http://localhost:5000/api';
     }
     // Default fallback
-    return 'http://192.168.1.12:5000/api';
+    return 'https://m9vs3vjx-5000.asse.devtunnels.ms/api';
   } else {
     // Production mode
     return 'https://your-production-api.com/api';

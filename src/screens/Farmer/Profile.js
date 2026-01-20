@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ActivityIndicator,
+  Modal as RNModal,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useNavigation } from '@react-navigation/native';
@@ -25,6 +26,7 @@ export default function FarmerProfile() {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
   const [orderContact, setOrderContact] = useState('');
@@ -32,6 +34,7 @@ export default function FarmerProfile() {
   const [avatar, setAvatar] = useState('');
   const [phone, setPhone] = useState('');
   const [farmerProfile, setFarmerProfile] = useState(null);
+  const [showAvatarPreview, setShowAvatarPreview] = useState(false);
 
   useEffect(() => {
     fetchProfile();
@@ -70,7 +73,7 @@ export default function FarmerProfile() {
         quality: 0.7,
         includeBase64: false,
       },
-      response => {
+      async response => {
         if (response.didCancel) {
           return;
         }
@@ -84,15 +87,42 @@ export default function FarmerProfile() {
           return;
         }
         const asset = response.assets && response.assets[0];
-        if (asset?.uri) {
-          setAvatar(asset.uri);
-        } else {
+        if (!asset?.uri) {
           Toast.show({
             type: 'error',
             text1: 'Error',
             text2: 'No image selected.',
             position: 'top',
           });
+          return;
+        }
+
+        try {
+          setAvatarUploading(true);
+          const fileName = asset.fileName || `avatar_${Date.now()}.jpg`;
+          const formData = new FormData();
+          formData.append('avatar', {
+            uri: asset.uri,
+            name: fileName,
+            type: asset.type || 'image/jpeg',
+          });
+          const avatarUrl = await userService.uploadAvatar(formData);
+          setAvatar(avatarUrl);
+          Toast.show({
+            type: 'success',
+            text1: 'Photo Updated',
+            text2: 'Profile photo uploaded successfully.',
+            position: 'top',
+          });
+        } catch (error) {
+          Toast.show({
+            type: 'error',
+            text1: 'Upload Failed',
+            text2: error.message || 'Failed to upload image.',
+            position: 'top',
+          });
+        } finally {
+          setAvatarUploading(false);
         }
       },
     );
@@ -118,9 +148,6 @@ export default function FarmerProfile() {
         },
       };
       await userService.updateProfile(profileData);
-      if (avatar && avatar !== user?.avatar) {
-        await userService.updateAvatar(avatar);
-      }
       await refreshUser();
       setOrderContact(phone);
       setIsEditing(false);
@@ -159,7 +186,9 @@ export default function FarmerProfile() {
           <Text style={styles.editText}>Edit Profile</Text>
         </Pressable>
 
-        <Image source={{ uri: avatar }} style={styles.avatar} />
+        <Pressable onPress={() => setShowAvatarPreview(true)}>
+          <Image source={{ uri: avatar }} style={styles.avatar} />
+        </Pressable>
         <Text style={styles.name}>{name || 'Farmer'}</Text>
         {farmerProfile?.farmName ? (
           <Text style={styles.role}>{farmerProfile.farmName}</Text>
@@ -235,7 +264,9 @@ export default function FarmerProfile() {
             <View style={styles.modalSection}>
               <Text style={styles.modalSectionTitle}>Profile Photo</Text>
               <View style={styles.photoContainer}>
-                <Image source={{ uri: avatar }} style={styles.editAvatar} />
+                <Pressable onPress={() => setShowAvatarPreview(true)}>
+                  <Image source={{ uri: avatar }} style={styles.editAvatar} />
+                </Pressable>
                 <Pressable style={styles.photoPickerBtn} onPress={handlePickImage}>
                   <Text style={styles.photoPickerText}>Choose from Gallery</Text>
                 </Pressable>
@@ -304,6 +335,20 @@ export default function FarmerProfile() {
           </ScrollView>
         </SafeAreaView>
       </Modal>
+
+      <RNModal
+        visible={showAvatarPreview}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAvatarPreview(false)}
+      >
+        <View style={styles.previewBackdrop}>
+          <Pressable style={styles.previewClose} onPress={() => setShowAvatarPreview(false)}>
+            <Text style={styles.previewCloseText}>✕</Text>
+          </Pressable>
+          <Image source={{ uri: avatar }} style={styles.previewImage} resizeMode="contain" />
+        </View>
+      </RNModal>
     </ScrollView>
   );
 }
@@ -560,5 +605,32 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: 14,
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.95)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  previewImage: {
+    width: '92%',
+    height: '80%',
+  },
+  previewClose: {
+    position: 'absolute',
+    top: 28,
+    right: 20,
+    zIndex: 2,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 18,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewCloseText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
   },
 });

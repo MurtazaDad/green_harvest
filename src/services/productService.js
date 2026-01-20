@@ -98,3 +98,15 @@ export const getSellerProducts = async (sellerId, filter = 'All') => {
   }
 };
 
+// Upload product image
+export const uploadProductImage = async (formData) => {
+  try {
+    const response = await api.post('/products/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.imageUrl;
+  } catch (error) {
+    throw new Error(error.message || 'Failed to upload product image');
+  }
+};
+

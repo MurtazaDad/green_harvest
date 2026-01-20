@@ -281,3 +281,19 @@ exports.getSellerProducts = asyncHandler(async (req, res, next) => {
   });
 });
 
+// @desc    Upload product image
+// @route   POST /api/products/upload
+// @access  Private (Seller)
+exports.uploadProductImage = asyncHandler(async (req, res, next) => {
+  if (!req.file) {
+    return next(new ErrorResponse('Product image file is required', 400));
+  }
+
+  const imageUrl = `https://m9vs3vjx-5000.asse.devtunnels.ms/uploads/${req.file.filename}`;
+
+  res.status(200).json({
+    success: true,
+    imageUrl
+  });
+});
+

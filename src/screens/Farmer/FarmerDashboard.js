@@ -20,6 +20,7 @@ import { useCallback } from 'react';
 import FarmerProfile from './Profile';
 import Cart from './Cart';
 import Orders from './Orders';
+import MentorList from '../Mentor/MentorList';
 import { useCart } from '../../context/CartContext';
 import { useOrder } from '../../context/OrderContext';
 
@@ -29,6 +30,7 @@ import * as productService from '../../services/productService';
 
 const TABS = [
   { key: 'home', label: 'Home', icon: '🏡' },
+  { key: 'mentors', label: 'Mentors', icon: '🧑‍🏫' },
   { key: 'cart', label: 'Cart', icon: '🛒' },
   { key: 'orders', label: 'Orders', icon: '📦' },
   { key: 'profile', label: 'Profile', icon: '👤' },
@@ -486,6 +488,10 @@ export default function FarmerDashboard() {
 
     if (activeTab === 'orders') {
       return <Orders />;
+    }
+
+    if (activeTab === 'mentors') {
+      return <MentorList />;
     }
 
 

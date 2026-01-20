@@ -72,6 +72,7 @@ export default function SellerProductForm() {
     setImageChanged(false);
   }, [route.params?.product]);
   const [saving, setSaving] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
 
   const handlePickImage = () => {
     launchImageLibrary(
@@ -80,9 +81,9 @@ export default function SellerProductForm() {
         quality: 0.5, // Reduced quality to reduce file size
         maxWidth: 800, // Limit image width
         maxHeight: 800, // Limit image height
-        includeBase64: true, // Include base64 to upload image data
+        includeBase64: false,
       },
-      response => {
+      async response => {
         if (response.didCancel) {
           return;
         }
@@ -96,48 +97,43 @@ export default function SellerProductForm() {
           return;
         }
         const asset = response.assets && response.assets[0];
-        if (asset?.uri) {
-          // Check base64 size (approximately 1MB = 1,000,000 characters)
-          if (asset.base64) {
-            const base64Size = asset.base64.length;
-            const sizeInMB = base64Size / (1024 * 1024);
-            
-            // If image is larger than 1MB, show warning but still allow
-            if (sizeInMB > 1) {
-              Toast.show({
-                type: 'info',
-                text1: 'Large Image',
-                text2: 'Image size is large. Please use a smaller image for better performance.',
-                position: 'top',
-              });
-            }
-            
-            // Store base64 data
-            const imageData = `data:${asset.type || 'image/jpeg'};base64,${asset.base64}`;
-            setImageUri(imageData);
-            setImageChanged(true);
-            console.log('📷 Image selected:', {
-              uri: asset.uri,
-              type: asset.type,
-              size: `${sizeInMB.toFixed(2)} MB`,
-              hasBase64: true,
-            });
-          } else {
-            // Fallback to URI if base64 not available
-            setImageUri(asset.uri);
-            setImageChanged(true);
-            console.log('📷 Image selected (URI only):', {
-              uri: asset.uri,
-              type: asset.type,
-            });
-          }
-        } else {
+        if (!asset?.uri) {
           Toast.show({
             type: 'error',
             text1: 'Error',
             text2: 'No image selected.',
             position: 'top',
           });
+          return;
+        }
+
+        try {
+          setImageUploading(true);
+          const fileName = asset.fileName || `product_${Date.now()}.jpg`;
+          const formData = new FormData();
+          formData.append('image', {
+            uri: asset.uri,
+            name: fileName,
+            type: asset.type || 'image/jpeg',
+          });
+          const imageUrl = await productService.uploadProductImage(formData);
+          setImageUri(imageUrl);
+          setImageChanged(true);
+          Toast.show({
+            type: 'success',
+            text1: 'Image Uploaded',
+            text2: 'Product image uploaded successfully.',
+            position: 'top',
+          });
+        } catch (error) {
+          Toast.show({
+            type: 'error',
+            text1: 'Upload Failed',
+            text2: error.message || 'Failed to upload image.',
+            position: 'top',
+          });
+        } finally {
+          setImageUploading(false);
         }
       },
     );
@@ -146,6 +142,16 @@ export default function SellerProductForm() {
   const isEdit = mode === 'edit' && product && (product._id || product.id);
 
   const handleSave = async () => {
+    if (imageUploading) {
+      Toast.show({
+        type: 'info',
+        text1: 'Image Uploading',
+        text2: 'Please wait until the image upload finishes.',
+        position: 'top',
+      });
+      return;
+    }
+
     if (!name || !price || !quantity) {
       Toast.show({
         type: 'error',
@@ -425,9 +431,13 @@ export default function SellerProductForm() {
             <Text style={styles.secondaryTxt}>Cancel</Text>
           </Pressable>
           <Pressable
-            style={({ pressed }) => [styles.primaryBtn, pressed && styles.btnPressed, saving && styles.btnDisabled]}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              pressed && styles.btnPressed,
+              (saving || imageUploading) && styles.btnDisabled,
+            ]}
             onPress={handleSave}
-            disabled={saving}
+            disabled={saving || imageUploading}
           >
             {saving ? (
               <ActivityIndicator color="#fff" />

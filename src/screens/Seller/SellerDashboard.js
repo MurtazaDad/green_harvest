@@ -22,9 +22,11 @@ import * as productService from '../../services/productService';
 import SellerOrders from './SellerOrders';
 import ProductManagement from './ProductManagement';
 import SellerProfile from './SellerProfile';
+import MentorList from '../Mentor/MentorList';
 
 const SELLER_TABS = [
   { key: 'dashboard', label: 'Home', icon: '📊' },
+  { key: 'mentors', label: 'Mentors', icon: '🧑‍🏫' },
   { key: 'products', label: 'Products', icon: '📦' },
   { key: 'orders', label: 'Orders', icon: '🧾' },
   { key: 'profile', label: 'Profile', icon: '👤' },
@@ -377,6 +379,8 @@ export default function SellerDashboard() {
     switch (activeTab) {
       case 'dashboard':
         return renderDashboard();
+      case 'mentors':
+        return <MentorList />;
       case 'products':
         return <ProductManagement />;
       case 'orders':

@@ -138,12 +138,7 @@ const orderSchema = new mongoose.Schema({
 });
 
 // Indexes
-orderSchema.index({ orderNumber: 1 }, { unique: true });
-orderSchema.index({ farmerId: 1 });
-orderSchema.index({ sellerId: 1 });
-orderSchema.index({ status: 1 });
 orderSchema.index({ createdAt: -1 });
-orderSchema.index({ paymentStatus: 1 });
 orderSchema.index({ farmerId: 1, status: 1 });
 orderSchema.index({ sellerId: 1, status: 1 });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image } from 'react-native';
+import { SafeAreaView, View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, Modal } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useCart } from '../../context/CartContext';
@@ -16,6 +16,7 @@ export default function ProductDetail() {
   const [selectedRating, setSelectedRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
   const [productDetail, setProductDetail] = useState(product || null);
+  const [showImagePreview, setShowImagePreview] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -191,7 +192,11 @@ export default function ProductDetail() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
-          <View style={styles.emojiBadge}>
+          <Pressable
+            style={styles.emojiBadge}
+            onPress={() => hasImage && setShowImagePreview(true)}
+            disabled={!hasImage}
+          >
             {hasImage ? (
               <Image source={{ uri: productImage }} style={styles.heroImage} />
             ) : (
@@ -199,7 +204,7 @@ export default function ProductDetail() {
                 {productData.emoji || (typeof productImage === 'string' && productImage.length === 1 ? productImage : '🌾')}
             </Text>
             )}
-          </View>
+          </Pressable>
           <Text style={styles.name}>{productData.name || 'Product'}</Text>
           <Text style={styles.price}>
             Rs {productData.price || 0}
@@ -319,6 +324,20 @@ export default function ProductDetail() {
           </Pressable>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={showImagePreview}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowImagePreview(false)}
+      >
+        <View style={styles.previewBackdrop}>
+          <Pressable style={styles.previewClose} onPress={() => setShowImagePreview(false)}>
+            <Text style={styles.previewCloseText}>✕</Text>
+          </Pressable>
+          <Image source={{ uri: productImage }} style={styles.previewImage} resizeMode="contain" />
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -590,6 +609,33 @@ const styles = StyleSheet.create({
   reviewBody: {
     fontSize: 13,
     color: '#374151',
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.95)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  previewImage: {
+    width: '92%',
+    height: '80%',
+  },
+  previewClose: {
+    position: 'absolute',
+    top: 28,
+    right: 20,
+    zIndex: 2,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 18,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewCloseText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
   },
 });
 
