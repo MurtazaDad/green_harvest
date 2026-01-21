@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, Modal } from 'react-native';
 import Toast from 'react-native-toast-message';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { useCart } from '../../context/CartContext';
 import { useReviews } from '../../context/ReviewContext';
 import * as productService from '../../services/productService';
@@ -41,6 +41,16 @@ export default function ProductDetail() {
       isMounted = false;
     };
   }, [product?._id, product?.id]);
+
+  // Force fetch reviews when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      const productId = productDetail?._id || product?._id || product?.id;
+      if (productId) {
+        getProductReviews(productId, true); // Force fetch
+      }
+    }, [getProductReviews, productDetail?._id, product?._id, product?.id])
+  );
 
   const reviewData = useMemo(
     () => {
@@ -300,17 +310,35 @@ export default function ProductDetail() {
           {reviewData.reviews.length === 0 ? (
             <Text style={styles.emptyReviews}>Abhi tak koi review nahi hai.</Text>
           ) : (
-            reviewData.reviews.map(item => (
-              <View key={item.id} style={styles.reviewCard}>
-                <View style={styles.reviewHeader}>
-                  {renderStars(item.rating, 16)}
-                  <Text style={styles.reviewDate}>
-                    {new Date(item.createdAt).toLocaleDateString()}
-                  </Text>
+            reviewData.reviews.map(item => {
+              const reviewerName = item.farmerName || 'Anonymous';
+              const reviewerAvatar = item.farmerAvatar || null;
+              const reviewerInitial = reviewerName.charAt(0).toUpperCase();
+
+              return (
+                <View key={item.id} style={styles.reviewCard}>
+                  <View style={styles.reviewerInfo}>
+                    <View style={styles.reviewerAvatar}>
+                      {reviewerAvatar ? (
+                        <Image source={{ uri: reviewerAvatar }} style={styles.reviewerAvatarImage} />
+                      ) : (
+                        <Text style={styles.reviewerInitial}>{reviewerInitial}</Text>
+                      )}
+                    </View>
+                    <View style={styles.reviewerMeta}>
+                      <Text style={styles.reviewerName}>{reviewerName}</Text>
+                      <View style={styles.reviewHeader}>
+                        {renderStars(item.rating, 14)}
+                        <Text style={styles.reviewDate}>
+                          {new Date(item.createdAt).toLocaleDateString()}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                  {item.text ? <Text style={styles.reviewBody}>{item.text}</Text> : null}
                 </View>
-                {item.text ? <Text style={styles.reviewBody}>{item.text}</Text> : null}
-              </View>
-            ))
+              );
+            })
           )}
         </View>
 
@@ -592,23 +620,59 @@ const styles = StyleSheet.create({
     color: '#6b7280',
   },
   reviewCard: {
-    paddingVertical: 8,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f1f1',
+    marginBottom: 8,
+  },
+  reviewerInfo: {
+    flexDirection: 'row',
+    marginBottom: 8,
+  },
+  reviewerAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#e3f6ef',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+    overflow: 'hidden',
+  },
+  reviewerAvatarImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  reviewerInitial: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#145c3a',
+  },
+  reviewerMeta: {
+    flex: 1,
+  },
+  reviewerName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#145c3a',
+    marginBottom: 4,
   },
   reviewHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    gap: 8,
   },
   reviewDate: {
     fontSize: 11,
     color: '#9ca3af',
+    marginLeft: 4,
   },
   reviewBody: {
     fontSize: 13,
     color: '#374151',
+    lineHeight: 18,
+    marginTop: 4,
   },
   previewBackdrop: {
     flex: 1,

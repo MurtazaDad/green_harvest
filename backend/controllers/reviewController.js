@@ -49,6 +49,9 @@ exports.createReview = asyncHandler(async (req, res, next) => {
     existingReview.approvedAt = Date.now();
     await existingReview.save();
     
+    // Populate farmer info before returning
+    await existingReview.populate('farmerId', 'name avatar');
+    
     // Update product rating
     await product.updateRating();
 
@@ -70,6 +73,9 @@ exports.createReview = asyncHandler(async (req, res, next) => {
     status: 'approved',
     approvedAt: Date.now()
   });
+
+  // Populate farmer info before returning
+  await review.populate('farmerId', 'name avatar');
 
   // Update product rating
   await product.updateRating();

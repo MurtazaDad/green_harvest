@@ -23,27 +23,76 @@ export const ReviewProvider = ({ children }) => {
         orderId
       });
       
-      // Update local store
-      const existing = storeRef.current[productId] || { rating: 0, count: 0, reviews: [] };
-      const newCount = existing.count + 1;
-      const newAvg = (existing.rating * existing.count + rating) / newCount;
+      // Refetch reviews to get properly populated farmer info
+      // This ensures we have the latest data with farmer name and avatar
+      setTimeout(async () => {
+        try {
+          const response = await reviewService.getProductReviews(productId);
+          if (response.reviews && response.summary) {
+            setStore(prev => ({
+              ...prev,
+              [productId]: {
+                rating: response.summary.averageRating,
+                count: response.summary.totalReviews,
+                reviews: response.reviews.map(r => {
+                  // Extract farmer info (can be populated object or just ID)
+                  const farmerInfo = r.farmerId;
+                  const farmerName = typeof farmerInfo === 'object' && farmerInfo !== null 
+                    ? farmerInfo.name 
+                    : null;
+                  const farmerAvatar = typeof farmerInfo === 'object' && farmerInfo !== null 
+                    ? farmerInfo.avatar 
+                    : null;
 
-      const newReview = {
-        id: review._id || review.id,
-        rating,
-        text: text?.trim() || '',
-        createdAt: review.createdAt || new Date().toISOString(),
-        farmerId: review.farmerId || null,
-      };
+                  return {
+                    id: r._id || r.id,
+                    rating: r.rating,
+                    text: r.text,
+                    createdAt: r.createdAt,
+                    farmerId: farmerInfo?._id || farmerInfo || null,
+                    farmerName: farmerName || 'Anonymous',
+                    farmerAvatar: farmerAvatar || null,
+                  };
+                }),
+              },
+            }));
+          }
+        } catch (error) {
+          console.error('Error refreshing reviews after add:', error);
+          // Fallback: update local store with available data
+          const existing = storeRef.current[productId] || { rating: 0, count: 0, reviews: [] };
+          const newCount = existing.count + 1;
+          const newAvg = (existing.rating * existing.count + rating) / newCount;
 
-      setStore(prev => ({
-        ...prev,
-        [productId]: {
-          rating: newAvg,
-          count: newCount,
-          reviews: [newReview, ...existing.reviews],
-        },
-      }));
+          // Extract farmer info from response if available
+          const farmerInfo = review.farmerId;
+          const farmerName = typeof farmerInfo === 'object' && farmerInfo !== null 
+            ? farmerInfo.name 
+            : null;
+          const farmerAvatar = typeof farmerInfo === 'object' && farmerInfo !== null 
+            ? farmerInfo.avatar 
+            : null;
+
+          const newReview = {
+            id: review._id || review.id,
+            rating,
+            text: text?.trim() || '',
+            createdAt: review.createdAt || new Date().toISOString(),
+            farmerId: farmerInfo?._id || farmerInfo || null,
+            farmerName: farmerName || 'Anonymous',
+            farmerAvatar: farmerAvatar || null,
+          };
+
+          setStore(prev => ({
+            ...prev,
+            [productId]: {
+              rating: newAvg,
+              count: newCount,
+              reviews: [newReview, ...existing.reviews],
+            },
+          }));
+        }
+      }, 500);
 
       return review;
     } catch (error) {
@@ -75,13 +124,26 @@ export const ReviewProvider = ({ children }) => {
             [productId]: {
               rating: response.summary.averageRating,
               count: response.summary.totalReviews,
-              reviews: response.reviews.map(r => ({
-                id: r._id || r.id,
-                rating: r.rating,
-                text: r.text,
-                createdAt: r.createdAt,
-                farmerId: r.farmerId || null,
-              })),
+              reviews: response.reviews.map(r => {
+                // Extract farmer info (can be populated object or just ID)
+                const farmerInfo = r.farmerId;
+                const farmerName = typeof farmerInfo === 'object' && farmerInfo !== null 
+                  ? farmerInfo.name 
+                  : null;
+                const farmerAvatar = typeof farmerInfo === 'object' && farmerInfo !== null 
+                  ? farmerInfo.avatar 
+                  : null;
+
+                return {
+                  id: r._id || r.id,
+                  rating: r.rating,
+                  text: r.text,
+                  createdAt: r.createdAt,
+                  farmerId: farmerInfo?._id || farmerInfo || null,
+                  farmerName: farmerName || 'Anonymous',
+                  farmerAvatar: farmerAvatar || null,
+                };
+              }),
             },
           }));
         }

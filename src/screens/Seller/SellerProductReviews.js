@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   Image,
 } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { useReviews } from '../../context/ReviewContext';
 import * as productService from '../../services/productService';
 import * as reviewService from '../../services/reviewService';
@@ -73,6 +73,23 @@ export default function SellerProductReviews() {
     }
   }, [selectedProduct, getProductReviews]);
 
+  // Refresh reviews when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      if (selectedProduct) {
+        getProductReviews(selectedProduct, true);
+      } else if (!fromProductPage) {
+        // Refresh all products' reviews when viewing all products
+        products.forEach(product => {
+          const productId = product._id || product.id;
+          if (productId) {
+            getProductReviews(productId, true);
+          }
+        });
+      }
+    }, [selectedProduct, getProductReviews, products, fromProductPage])
+  );
+
   const fetchProducts = async () => {
     try {
       setLoading(true);
@@ -119,7 +136,11 @@ export default function SellerProductReviews() {
     return (
       <Pressable
         style={styles.productCard}
-        onPress={() => setSelectedProduct(productId)}
+        onPress={() => {
+          setSelectedProduct(productId);
+          // Force refresh reviews for selected product
+          getProductReviews(productId, true);
+        }}
       >
         <View style={styles.productCardHeader}>
           <View style={styles.productIconBox}>
@@ -144,39 +165,45 @@ export default function SellerProductReviews() {
     );
   };
 
-  const renderReviewItem = ({ item }) => (
-    <View style={styles.reviewItem}>
-      <View style={styles.reviewHeader}>
-        <View style={styles.reviewHeaderLeft}>
-          {item.farmerId?.avatar ? (
-            <Image source={{ uri: item.farmerId.avatar }} style={styles.reviewerAvatar} />
-          ) : (
-            <View style={styles.reviewerAvatarFallback}>
-              <Text style={styles.reviewerAvatarText}>
-                {(item.farmerId?.name || 'F')[0]}
-              </Text>
+  const renderReviewItem = ({ item }) => {
+    // Use farmerName and farmerAvatar from ReviewContext (new structure)
+    // Fallback to farmerId object if old structure exists
+    const farmerName = item.farmerName || item.farmerId?.name || 'Anonymous';
+    const farmerAvatar = item.farmerAvatar || item.farmerId?.avatar || null;
+    const farmerInitial = farmerName.charAt(0).toUpperCase();
+
+    return (
+      <View style={styles.reviewItem}>
+        <View style={styles.reviewHeader}>
+          <View style={styles.reviewHeaderLeft}>
+            {farmerAvatar ? (
+              <Image source={{ uri: farmerAvatar }} style={styles.reviewerAvatar} />
+            ) : (
+              <View style={styles.reviewerAvatarFallback}>
+                <Text style={styles.reviewerAvatarText}>{farmerInitial}</Text>
+              </View>
+            )}
+            <View style={styles.reviewerInfo}>
+              <Text style={styles.reviewerName}>{farmerName}</Text>
+              {renderStars(item.rating, 16)}
             </View>
-          )}
-          <View style={styles.reviewerInfo}>
-            <Text style={styles.reviewerName}>{item.farmerId?.name || 'Farmer'}</Text>
-            {renderStars(item.rating, 16)}
           </View>
+          <Text style={styles.reviewDate}>
+            {new Date(item.createdAt).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+            })}
+          </Text>
         </View>
-        <Text style={styles.reviewDate}>
-          {new Date(item.createdAt).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-          })}
-        </Text>
+        {item.text ? (
+          <Text style={styles.reviewText}>{item.text}</Text>
+        ) : (
+          <Text style={styles.reviewTextPlaceholder}>No comment provided</Text>
+        )}
       </View>
-      {item.text ? (
-        <Text style={styles.reviewText}>{item.text}</Text>
-      ) : (
-        <Text style={styles.reviewTextPlaceholder}>No comment provided</Text>
-      )}
-    </View>
-  );
+    );
+  };
 
   const renderProductReviews = () => {
     if (!selectedProduct) {
@@ -208,7 +235,8 @@ export default function SellerProductReviews() {
       product.imageUrl ||
       null;
 
-    const reviewData = getProductReviews(selectedProduct);
+    // Force fetch reviews to ensure fresh data
+    const reviewData = getProductReviews(selectedProduct, true);
     const { rating, count, reviews } = reviewData;
 
     return (
@@ -294,7 +322,17 @@ export default function SellerProductReviews() {
         )}
 
         <View style={fromProductPage ? styles.reviewsSectionFull : styles.reviewsSection}>
-          <Text style={styles.sectionTitle}>Reviews & Ratings</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Reviews & Ratings</Text>
+            {selectedProduct && (
+              <Pressable
+                style={styles.refreshButton}
+                onPress={() => getProductReviews(selectedProduct, true)}
+              >
+                <Text style={styles.refreshButtonText}>🔄 Refresh</Text>
+              </Pressable>
+            )}
+          </View>
           <ScrollView
             style={styles.reviewsScroll}
             contentContainerStyle={styles.reviewsScrollContent}
@@ -362,15 +400,31 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f7f9fb',
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1b365d',
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: '#f7f9fb',
     borderBottomWidth: 1,
     borderBottomColor: '#e6e9ee',
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1b365d',
+  },
+  refreshButton: {
+    backgroundColor: '#1b72ff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  refreshButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
   },
   productsList: {
     flex: 1,
