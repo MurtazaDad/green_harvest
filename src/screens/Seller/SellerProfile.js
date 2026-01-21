@@ -17,6 +17,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuthContext } from '../../context/AuthContext';
 import * as userService from '../../services/userService';
 import * as sellerService from '../../services/sellerService';
+import { openSupportWhatsApp } from '../../utils/support';
 
 export default function SellerProfile() {
   const navigation = useNavigation();
@@ -305,6 +306,13 @@ export default function SellerProfile() {
           >
             <Text style={styles.secondaryText}>Change Password</Text>
           </Pressable>
+
+          <Pressable
+            style={[styles.actionBtn, styles.supportBtn]}
+            onPress={openSupportWhatsApp}
+          >
+            <Text style={styles.supportText}>Contact Support</Text>
+          </Pressable>
         </View>
       )}
 
@@ -475,6 +483,16 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   secondaryText: { color: '#1b365d', fontWeight: '700', fontSize: 14 },
+
+  supportBtn: {
+    marginTop: 10,
+    backgroundColor: '#145c3a',
+  },
+  supportText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
 
   logout: {
     backgroundColor: '#d32f2f',

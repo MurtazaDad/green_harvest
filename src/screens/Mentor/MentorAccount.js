@@ -17,6 +17,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import Toast from 'react-native-toast-message';
 import * as userService from '../../services/userService';
 import { useAuthContext } from '../../context/AuthContext';
+import { openSupportWhatsApp } from '../../utils/support';
 
 export default function MentorAccount() {
   const navigation = useNavigation();
@@ -396,6 +397,13 @@ export default function MentorAccount() {
         </Pressable>
 
         <Pressable
+          style={({ pressed }) => [styles.supportBtn, pressed && styles.btnPressed]}
+          onPress={openSupportWhatsApp}
+        >
+          <Text style={styles.supportText}>Contact Support</Text>
+        </Pressable>
+
+        <Pressable
           style={({ pressed }) => [styles.logoutBtn, pressed && styles.btnPressed]}
           onPress={() => navigation.navigate('Logout', { role: 'mentor' })}
         >
@@ -540,6 +548,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   changePassText: { color: '#fff', fontWeight: '900', fontSize: 14 },
+  supportBtn: {
+    marginTop: 10,
+    backgroundColor: '#145c3a',
+    borderRadius: 18,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  supportText: { color: '#fff', fontWeight: '900', fontSize: 14 },
   logoutBtn: {
     marginTop: 12,
     backgroundColor: '#d32f2f',

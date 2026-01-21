@@ -1,6 +1,6 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Platform, DeviceEventEmitter } from 'react-native';
 
 // Get the correct API URL based on platform
 const getApiBaseUrl = () => {
@@ -67,10 +67,21 @@ api.interceptors.response.use(
     if (error.response) {
       // Server responded with error
       if (error.response.status === 401) {
+        const errorMessage = error.response.data?.error || error.response.data?.message || '';
+        const isBlocked = errorMessage.toLowerCase().includes('blocked') || 
+                         errorMessage.toLowerCase().includes('inactive');
+        
         // Unauthorized - clear token and redirect to login
         await AsyncStorage.removeItem('authToken');
+        await AsyncStorage.removeItem('refreshToken');
         await AsyncStorage.removeItem('user');
         await AsyncStorage.removeItem('role');
+        
+        // If user was blocked, dispatch event to trigger logout in AuthContext
+        if (isBlocked) {
+          // For React Native, use DeviceEventEmitter to notify AuthContext
+          DeviceEventEmitter.emit('userBlocked', { message: errorMessage });
+        }
       }
       const errorMessage = error.response.data?.error 
         || error.response.data?.message 

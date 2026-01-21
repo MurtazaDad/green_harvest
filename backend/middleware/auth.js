@@ -28,7 +28,7 @@ exports.protect = async (req, res, next) => {
       if (!req.user || !req.user.isActive) {
         return res.status(401).json({
           success: false,
-          error: 'User not found or inactive'
+          error: 'Your account has been blocked. Please contact support.'
         });
       }
 

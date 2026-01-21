@@ -34,6 +34,11 @@ exports.register = asyncHandler(async (req, res, next) => {
     }
   };
 
+  // Prevent public registration as admin
+  if (role === 'admin') {
+    return next(new ErrorResponse('Admin accounts cannot be registered from the app', 400));
+  }
+
   // Add role-specific profile
   if (role === 'farmer' && profileData.farmerProfile) {
     userData.farmerProfile = profileData.farmerProfile;
@@ -78,7 +83,7 @@ exports.login = asyncHandler(async (req, res, next) => {
 
   // Check if user is active
   if (!user.isActive) {
-    return next(new ErrorResponse('Account is inactive', 401));
+    return next(new ErrorResponse('Your account has been blocked. Please contact support.', 401));
   }
 
   // Check if password matches

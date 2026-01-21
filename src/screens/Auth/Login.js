@@ -9,9 +9,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ImageBackground,
+  StatusBar,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthContext } from '../../context/AuthContext';
+import { openSupportWhatsApp } from '../../utils/support';
 
 export default function Login() {
   const navigation = useNavigation();
@@ -52,6 +54,8 @@ export default function Login() {
 
   return (
     <SafeAreaView style={styles.safe}>
+            <StatusBar translucent={true} barStyle={'light-content'} backgroundColor={'transparent'} />
+
       <ImageBackground source={AUTH_BG} style={styles.bg} resizeMode="cover" imageStyle={styles.bgImage}>
         <View style={styles.overlay} />
         <KeyboardAvoidingView
@@ -107,6 +111,13 @@ export default function Login() {
             onPress={() => navigation.navigate('ForgotPassword')}
           >
             <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.supportBtn}
+            onPress={openSupportWhatsApp}
+          >
+            <Text style={styles.supportText}>Contact Support on WhatsApp</Text>
           </TouchableOpacity>
         </KeyboardAvoidingView>
       </ImageBackground>
@@ -178,6 +189,20 @@ const styles = StyleSheet.create({
   },
   forgotPasswordText: {
     color: '#8ad6ff',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  supportBtn: {
+    marginTop: 12,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  supportText: {
+    color: '#e2ffef',
     fontWeight: '600',
     fontSize: 14,
   },

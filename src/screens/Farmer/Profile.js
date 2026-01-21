@@ -19,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useAuthContext } from '../../context/AuthContext';
 import * as userService from '../../services/userService';
+import { openSupportWhatsApp } from '../../utils/support';
 
 export default function FarmerProfile() {
   const navigation = useNavigation();
@@ -235,6 +236,13 @@ export default function FarmerProfile() {
           onPress={() => navigation.navigate('PasswordChange')}
         >
           <Text style={styles.orderBtnText}>Change Password</Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.supportBtn}
+          onPress={openSupportWhatsApp}
+        >
+          <Text style={styles.supportBtnText}>Contact Support</Text>
         </Pressable>
       </View>
 
@@ -471,6 +479,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   orderBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  supportBtn: {
+    marginTop: 10,
+    backgroundColor: '#145c3a',
+    borderRadius: 14,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  supportBtnText: {
     color: '#fff',
     fontWeight: '700',
     fontSize: 14,

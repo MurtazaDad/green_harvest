@@ -11,6 +11,7 @@ import {
   ImageBackground,
   ActivityIndicator,
   ScrollView,
+  StatusBar,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useNavigation } from '@react-navigation/native';
@@ -281,6 +282,7 @@ export default function ForgotPassword() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <StatusBar translucent={true} barStyle={'light-content'} backgroundColor={'transparent'} />
       <ImageBackground
         source={AUTH_BG}
         style={styles.bg}

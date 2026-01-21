@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ImageBackground, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ImageBackground, ActivityIndicator, StatusBar } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuthContext } from '../../context/AuthContext';
@@ -56,6 +56,8 @@ export default function RoleSelect() {
 
   return (
     <SafeAreaView style={styles.safe}>
+            <StatusBar translucent={true} barStyle={'light-content'} backgroundColor={'transparent'} />
+
       <ImageBackground
         source={AUTH_BG}
         style={styles.bg}
@@ -65,7 +67,7 @@ export default function RoleSelect() {
         <View style={styles.overlay} />
         <View style={styles.container}>
           <Text style={styles.title}>Your Role</Text>
-          <Text style={styles.subtitle}>Farmer, Seller ya Mentor chunye</Text>
+          <Text style={styles.subtitle}>Choose whether you are a Farmer, Seller or Mentor</Text>
 
           <TouchableOpacity 
             style={[styles.card, styles.farmer, loading && styles.cardDisabled]} 

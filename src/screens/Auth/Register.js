@@ -10,6 +10,7 @@ import {
   Platform,
   ImageBackground,
   ScrollView,
+  StatusBar,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthContext } from '../../context/AuthContext';
@@ -74,6 +75,7 @@ export default function Register() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <StatusBar translucent={true} barStyle={'light-content'} backgroundColor={'transparent'} />
       <ImageBackground
         source={AUTH_BG}
         style={styles.bg}

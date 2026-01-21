@@ -30,7 +30,7 @@ const userSchema = new mongoose.Schema({
   role: {
     type: String,
     required: [true, 'Role is required'],
-    enum: ['farmer', 'seller', 'mentor'],
+    enum: ['farmer', 'seller', 'mentor', 'admin'],
     index: true
   },
   name: {

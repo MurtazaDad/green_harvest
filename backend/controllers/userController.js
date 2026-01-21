@@ -165,7 +165,12 @@ exports.getMentorById = asyncHandler(async (req, res, next) => {
 // @access  Private
 exports.getMentors = asyncHandler(async (req, res, next) => {
   const { q, limit = 50, minRating, location, serviceCategory } = req.query;
-  const query = { role: 'mentor', isActive: true };
+  // Only show active and available mentors to farmers/sellers
+  const query = { 
+    role: 'mentor', 
+    isActive: true,
+    'mentorProfile.isAvailable': true,
+  };
 
   if (q) {
     const regex = new RegExp(q, 'i');

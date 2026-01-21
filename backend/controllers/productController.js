@@ -1,4 +1,5 @@
 const Product = require('../models/Product');
+const User = require('../models/User');
 const asyncHandler = require('../utils/asyncHandler');
 const ErrorResponse = require('../utils/ErrorResponse');
 
@@ -70,6 +71,32 @@ exports.getProducts = asyncHandler(async (req, res, next) => {
   const sortObj = {};
   sortObj[sort] = order === 'asc' ? 1 : -1;
 
+  // Get only active sellers' IDs to filter products
+  const activeSellers = await User.find({ 
+    role: 'seller', 
+    isActive: true 
+  }).select('_id');
+  
+  const activeSellerIds = activeSellers.map(seller => seller._id);
+  
+  // Only show products from active sellers
+  if (activeSellerIds.length === 0) {
+    // If no active sellers, return empty result
+    query.sellerId = { $in: [] };
+  } else if (query.sellerId) {
+    // If specific sellerId is requested, check if that seller is active
+    const requestedSellerId = query.sellerId;
+    const isActiveSeller = activeSellerIds.some(sid => sid.toString() === requestedSellerId.toString());
+    if (!isActiveSeller) {
+      // Requested seller is blocked, return empty result
+      query.sellerId = { $in: [] };
+    }
+    // If seller is active, keep the original query.sellerId
+  } else {
+    // No specific seller requested, show only active sellers' products
+    query.sellerId = { $in: activeSellerIds };
+  }
+
   // Execute query
   const products = await Product.find(query)
     .populate('sellerId', 'name avatar sellerProfile.shopName')
@@ -97,10 +124,15 @@ exports.getProducts = asyncHandler(async (req, res, next) => {
 // @access  Public
 exports.getProduct = asyncHandler(async (req, res, next) => {
   const product = await Product.findById(req.params.id)
-    .populate('sellerId', 'name avatar sellerProfile.shopName sellerProfile.location');
+    .populate('sellerId', 'name avatar sellerProfile.shopName sellerProfile.location isActive role');
 
   if (!product) {
     return next(new ErrorResponse('Product not found', 404));
+  }
+
+  // Check if seller is active
+  if (!product.sellerId || product.sellerId.role !== 'seller' || !product.sellerId.isActive) {
+    return next(new ErrorResponse('Product not available', 404));
   }
 
   // Increment views
@@ -243,6 +275,12 @@ exports.deleteProduct = asyncHandler(async (req, res, next) => {
 exports.getSellerProducts = asyncHandler(async (req, res, next) => {
   const { filter = 'All' } = req.query;
   const sellerId = req.params.sellerId;
+
+  // Check if seller exists and is active
+  const seller = await User.findById(sellerId);
+  if (!seller || seller.role !== 'seller' || !seller.isActive) {
+    return next(new ErrorResponse('Seller not found or inactive', 404));
+  }
 
   // Build query based on filter
   const query = { sellerId };

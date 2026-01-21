@@ -168,7 +168,7 @@ export default function Orders() {
           </Text>
           <Pressable
             style={styles.shopBtn}
-            onPress={() => navigation.navigate('FarmerDashboard')}
+            onPress={() => navigation.navigate('ProductList')}
           >
             <Text style={styles.shopBtnText}>Start Shopping</Text>
           </Pressable>

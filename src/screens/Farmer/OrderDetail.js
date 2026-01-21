@@ -39,7 +39,7 @@ export default function OrderDetail() {
   const navigation = useNavigation();
   const route = useRoute();
   const order = route.params?.order;
-  const { updateOrderStatus, getOrderById } = useOrder();
+  const { updateOrderStatus, getOrderById, cancelOrder } = useOrder();
   const [localOrder, setLocalOrder] = useState(order || null);
 
   useEffect(() => {
@@ -87,20 +87,30 @@ export default function OrderDetail() {
     });
   };
 
-  const formatAddress = address => {
-    if (!address) return 'Address not available';
-    if (typeof address === 'string') return address;
-    const parts = [
-      address.fullName,
-      address.contactPhone,
-      address.addressLine1,
-      address.addressLine2,
-      address.landmark,
-      address.city,
-      address.state,
-      address.pincode,
-    ].filter(Boolean);
-    return parts.length ? parts.join(', ') : 'Address not available';
+  const formatAddress = (address) => {
+    if (!address) return null;
+    if (typeof address === 'string') {
+      return {
+        fullName: '',
+        contactPhone: address,
+        addressLine1: '',
+        addressLine2: '',
+        landmark: '',
+        city: '',
+        state: '',
+        pincode: '',
+      };
+    }
+    return {
+      fullName: address.fullName || '',
+      contactPhone: address.contactPhone || address.phone || '',
+      addressLine1: address.addressLine1 || address.address || '',
+      addressLine2: address.addressLine2 || '',
+      landmark: address.landmark || '',
+      city: address.city || '',
+      state: address.state || '',
+      pincode: address.pincode || address.zipCode || '',
+    };
   };
 
   const handleStatusUpdate = (newStatus) => {
@@ -119,6 +129,49 @@ export default function OrderDetail() {
               text2: 'Order status updated successfully!',
               position: 'top',
             });
+          },
+        },
+      ]
+    );
+  };
+
+  const canCancel =
+    localOrder.status === 'pending' || localOrder.status === 'confirmed';
+
+  const handleCancelOrder = () => {
+    if (!canCancel) {
+      return;
+    }
+
+    Alert.alert(
+      'Cancel Order',
+      'Are you sure you want to cancel this order?',
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes, Cancel',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const orderId = localOrder._id || localOrder.id;
+              const updated = await cancelOrder(orderId, 'Cancelled by farmer from app');
+              if (updated) {
+                setLocalOrder(updated);
+              }
+              Toast.show({
+                type: 'success',
+                text1: 'Order Cancelled',
+                text2: 'Your order has been cancelled successfully.',
+                position: 'top',
+              });
+            } catch (error) {
+              Toast.show({
+                type: 'error',
+                text1: 'Cancel Failed',
+                text2: error.message || 'Unable to cancel order.',
+                position: 'top',
+              });
+            }
           },
         },
       ]
@@ -185,7 +238,54 @@ export default function OrderDetail() {
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Delivery Address</Text>
-          <Text style={styles.addressText}>{formatAddress(localOrder.deliveryAddress)}</Text>
+          {(() => {
+            const addressData = formatAddress(localOrder.deliveryAddress);
+            if (!addressData) {
+              return <Text style={styles.addressText}>Address not available</Text>;
+            }
+            return (
+              <View style={styles.addressContainer}>
+                {addressData.fullName ? (
+                  <View style={styles.addressRow}>
+                    <Text style={styles.addressLabel}>Name:</Text>
+                    <Text style={styles.addressValue}>{addressData.fullName}</Text>
+                  </View>
+                ) : null}
+                {addressData.contactPhone ? (
+                  <View style={styles.addressRow}>
+                    <Text style={styles.addressLabel}>Phone:</Text>
+                    <Text style={styles.addressValue}>{addressData.contactPhone}</Text>
+                  </View>
+                ) : null}
+                {addressData.addressLine1 ? (
+                  <View style={styles.addressRow}>
+                    <Text style={styles.addressLabel}>Address:</Text>
+                    <Text style={styles.addressValue}>{addressData.addressLine1}</Text>
+                  </View>
+                ) : null}
+                {addressData.addressLine2 ? (
+                  <View style={styles.addressRow}>
+                    <Text style={styles.addressLabel}></Text>
+                    <Text style={styles.addressValue}>{addressData.addressLine2}</Text>
+                  </View>
+                ) : null}
+                {addressData.landmark ? (
+                  <View style={styles.addressRow}>
+                    <Text style={styles.addressLabel}>Landmark:</Text>
+                    <Text style={styles.addressValue}>{addressData.landmark}</Text>
+                  </View>
+                ) : null}
+                {(addressData.city || addressData.state || addressData.pincode) && (
+                  <View style={styles.addressRow}>
+                    <Text style={styles.addressLabel}>Location:</Text>
+                    <Text style={styles.addressValue}>
+                      {[addressData.city, addressData.state, addressData.pincode].filter(Boolean).join(', ')}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            );
+          })()}
         </View>
 
         <View style={styles.card}>
@@ -251,6 +351,31 @@ export default function OrderDetail() {
             </View>
           </View>
         )}
+
+        {canCancel && (
+          <View style={styles.cancelCard}>
+            <View style={styles.cancelHeader}>
+              <View style={styles.cancelIconBox}>
+                <Text style={styles.cancelIcon}>⚠️</Text>
+              </View>
+              <View style={styles.cancelHeaderText}>
+                <Text style={styles.cancelTitle}>Cancel Order</Text>
+                <Text style={styles.cancelSubtitle}>
+                  You can cancel this order only while it's pending or confirmed
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              style={({ pressed }) => [
+                styles.cancelButton,
+                pressed && styles.cancelButtonPressed,
+              ]}
+              onPress={handleCancelOrder}
+            >
+              <Text style={styles.cancelButtonText}>Cancel This Order</Text>
+            </Pressable>
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -295,6 +420,71 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
+  },
+  cancelCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+    borderWidth: 1,
+    borderColor: '#fee2e2',
+  },
+  cancelHeader: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  cancelIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#fef2f2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  cancelIcon: {
+    fontSize: 24,
+  },
+  cancelHeaderText: {
+    flex: 1,
+  },
+  cancelTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#dc2626',
+    marginBottom: 4,
+  },
+  cancelSubtitle: {
+    fontSize: 13,
+    color: '#6b7280',
+    lineHeight: 18,
+  },
+  cancelButton: {
+    backgroundColor: '#dc2626',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+    shadowColor: '#dc2626',
+    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
+  },
+  cancelButtonPressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.98 }],
+  },
+  cancelButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
+    letterSpacing: 0.3,
   },
   orderHeader: {
     flexDirection: 'row',
@@ -415,6 +605,27 @@ const styles = StyleSheet.create({
   addressText: {
     fontSize: 14,
     color: '#4a4a4a',
+    lineHeight: 20,
+  },
+  addressContainer: {
+    marginTop: 4,
+  },
+  addressRow: {
+    flexDirection: 'row',
+    marginBottom: 10,
+    alignItems: 'flex-start',
+  },
+  addressLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6c757d',
+    width: 70,
+    marginRight: 8,
+  },
+  addressValue: {
+    flex: 1,
+    fontSize: 14,
+    color: '#2d3748',
     lineHeight: 20,
   },
   infoRow: {

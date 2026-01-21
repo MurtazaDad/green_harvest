@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from 'react';
+import { DeviceEventEmitter, AppState } from 'react-native';
 import * as authService from '../services/authService';
 
 const AuthContext = createContext(null);
@@ -12,6 +13,51 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     checkAuthStatus();
   }, []);
+
+  // Listen for blocked user event and logout
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener('userBlocked', async (data) => {
+      console.log('User blocked event received:', data);
+      // Force logout when user is blocked
+      await handleBlockedLogout();
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  // Check token validity on app state change (when app comes to foreground)
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', async (nextAppState) => {
+      if (nextAppState === 'active' && user) {
+        // Check if token still exists
+        const token = await authService.isAuthenticated();
+        if (!token) {
+          // Token was cleared (user was blocked), logout
+          await handleBlockedLogout();
+        }
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [user]);
+
+  const handleBlockedLogout = async () => {
+    try {
+      // Clear all state
+      setUser(null);
+      setRole(null);
+      // Clear storage (already cleared by api interceptor, but ensure it's cleared)
+      await authService.logout().catch(() => {
+        // Ignore errors, just ensure storage is cleared
+      });
+    } catch (error) {
+      console.error('Error during blocked user logout:', error);
+    }
+  };
 
   const checkAuthStatus = async () => {
     try {
