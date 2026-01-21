@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useOrder } from '../../context/OrderContext';
 
@@ -39,6 +39,8 @@ const STATUS_LABELS = {
 
 export default function SellerOrders() {
   const { orders, ordersByStatus, refreshOrders } = useOrder();
+
+  console.log('orders', orders);
   const { width } = useWindowDimensions();
   const isCompact = width < 360;
   const [activeFilter, setActiveFilter] = useState('all');
@@ -47,9 +49,9 @@ export default function SellerOrders() {
   const [showPicker, setShowPicker] = useState(null);
   const navigation = useNavigation();
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     refreshOrders();
-  }, [refreshOrders]);
+  }, [refreshOrders]));
 
   const filteredOrders = useMemo(() => {
     if (activeFilter === 'all') return orders;
@@ -289,6 +291,12 @@ export default function SellerOrders() {
             <Text style={styles.emptyText}>
               New orders will appear here as customers place them.
             </Text>
+            <Pressable
+              style={styles.refreshBtn}
+              onPress={() => refreshOrders()}
+            >
+              <Text style={styles.refreshBtnText}>🔄 Refresh</Text>
+            </Pressable>
           </View>
         }
       />
@@ -431,7 +439,19 @@ const styles = StyleSheet.create({
   },
   emptyIcon: { fontSize: 40, marginBottom: 10 },
   emptyTitle: { fontSize: 16, fontWeight: '700', color: '#1b365d', marginBottom: 4 },
-  emptyText: { fontSize: 13, color: '#6c7c89', textAlign: 'center', paddingHorizontal: 20 },
+  emptyText: { fontSize: 13, color: '#6c7c89', textAlign: 'center', paddingHorizontal: 20, marginBottom: 20 },
+  refreshBtn: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: '#1b72ff',
+    marginTop: 8,
+  },
+  refreshBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
+  },
 });
 
 

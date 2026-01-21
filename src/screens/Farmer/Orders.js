@@ -10,7 +10,7 @@ import {
   Image,
   useWindowDimensions,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useOrder } from '../../context/OrderContext';
 
 const STATUS_COLORS = {
@@ -52,9 +52,16 @@ const FILTERS = [
 
 export default function Orders() {
   const navigation = useNavigation();
-  const { orders, ordersByStatus } = useOrder();
+  const { orders, ordersByStatus, refreshOrders } = useOrder();
   const [activeFilter, setActiveFilter] = useState('all');
   const { width: windowWidth } = useWindowDimensions();
+
+  // Refresh orders whenever this screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refreshOrders?.();
+    }, [refreshOrders])
+  );
 
   const filteredOrders = activeFilter === 'all' ? orders : ordersByStatus[activeFilter] || [];
 
@@ -167,6 +174,12 @@ export default function Orders() {
             Your order history will appear here
           </Text>
           <Pressable
+            style={styles.refreshBtn}
+            onPress={() => refreshOrders?.()}
+          >
+            <Text style={styles.refreshBtnText}>🔄 Refresh</Text>
+          </Pressable>
+          <Pressable
             style={styles.shopBtn}
             onPress={() => navigation.navigate('ProductList')}
           >
@@ -230,11 +243,21 @@ export default function Orders() {
         keyExtractor={(item) => item._id || item.id || item.orderNumber}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        windowSize={5}
+        maxToRenderPerBatch={8}
+        removeClippedSubviews
         ListEmptyComponent={
           <View style={styles.emptyFilterContainer}>
             <Text style={styles.emptyFilterText}>
               No {(STATUS_LABELS[activeFilter] || activeFilter).toLowerCase()} orders
             </Text>
+            <Pressable
+              style={styles.refreshBtnSmall}
+              onPress={() => refreshOrders?.()}
+            >
+              <Text style={styles.refreshBtnSmallText}>🔄 Refresh</Text>
+            </Pressable>
           </View>
         }
       />
@@ -421,6 +444,31 @@ const styles = StyleSheet.create({
   emptyFilterText: {
     fontSize: 16,
     color: '#6c757d',
+    marginBottom: 16,
+  },
+  refreshBtn: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: '#289672',
+    marginBottom: 12,
+  },
+  refreshBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  refreshBtnSmall: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#289672',
+    marginTop: 8,
+  },
+  refreshBtnSmallText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });
 
