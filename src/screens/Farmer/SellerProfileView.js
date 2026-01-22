@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Dimensions,
   useWindowDimensions,
+  Modal,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -27,6 +28,7 @@ export default function SellerProfileView() {
   const [loading, setLoading] = useState(true);
   const [seller, setSeller] = useState(null);
   const [products, setProducts] = useState([]);
+  const [showAvatarPreview, setShowAvatarPreview] = useState(false);
   const { addToCart } = useCart();
   const { width: windowWidth } = useWindowDimensions();
 
@@ -218,13 +220,17 @@ export default function SellerProfileView() {
         columnWrapperStyle={styles.productRow}
         ListHeaderComponent={(
           <View style={styles.profileCard}>
-            <View style={styles.avatarWrap}>
+            <Pressable
+              style={styles.avatarWrap}
+              onPress={() => sellerAvatar && setShowAvatarPreview(true)}
+              disabled={!sellerAvatar}
+            >
               {sellerAvatar ? (
                 <Image source={{ uri: sellerAvatar }} style={styles.avatarImage} />
               ) : (
                 <Text style={styles.avatarInitial}>{sellerInitial}</Text>
               )}
-            </View>
+            </Pressable>
             <Text style={styles.sellerName}>{sellerName}</Text>
             <Text style={styles.sellerShop}>{shopName}</Text>
 
@@ -255,6 +261,21 @@ export default function SellerProfileView() {
         )}
         showsVerticalScrollIndicator={false}
       />
+
+      <Modal
+        visible={showAvatarPreview}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAvatarPreview(false)}
+      >
+        <Pressable style={styles.previewBackdrop} onPress={() => setShowAvatarPreview(false)}>
+          {sellerAvatar ? (
+            <Image source={{ uri: sellerAvatar }} style={styles.previewImage} resizeMode="contain" />
+          ) : (
+            <Text style={styles.previewPlaceholder}>No Image</Text>
+          )}
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -448,6 +469,22 @@ const styles = StyleSheet.create({
   emptyText: {
     color: '#6b7280',
     fontSize: 13,
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  previewPlaceholder: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
   },
   center: {
     flex: 1,

@@ -15,7 +15,8 @@ const {
 } = require('../controllers/userController');
 const {
   getMentorReviews,
-  upsertMentorReview
+  upsertMentorReview,
+  deleteMentorReview
 } = require('../controllers/mentorReviewController');
 
 const storage = multer.diskStorage({
@@ -42,6 +43,7 @@ router.get('/mentors', getMentors);
 router.get('/mentors/:id', getMentorById);
 router.get('/mentors/:id/reviews', getMentorReviews);
 router.post('/mentors/:id/reviews', upsertMentorReview);
+router.delete('/mentors/:id/reviews', deleteMentorReview);
 router.post('/mentors/:id/rating', rateMentor);
 router.get('/:id', getUserById);
 router.put('/profile', updateProfile);

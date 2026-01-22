@@ -9,16 +9,16 @@ const getApiBaseUrl = () => {
     if (Platform.OS === 'android') {
       // Android emulator uses 10.0.2.2 to access host machine's localhost
       // For physical device, replace with your computer's IP address (e.g., 'http://192.168.1.100:5000/api')
-      return 'http://192.168.0.13:5000/api';
+      return 'http://192.168.1.12:5000/api';
     } else if (Platform.OS === 'ios') {
       // iOS simulator can use localhost
-      return 'http://192.168.0.13:5000/api';
+      return 'http://192.168.1.12:5000/api';
     }
     // Default fallback
-    return 'http://192.168.0.13:5000/api';
+    return 'http://192.168.1.12:5000/api';
   } else {
     // Production mode
-    return 'http://192.168.0.13:5000/api';
+    return 'http://192.168.1.12:5000/api';
   }
 };
 
@@ -47,6 +47,14 @@ api.interceptors.request.use(
       const token = await AsyncStorage.getItem('authToken');
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
+      }
+      const looksLikeFormData =
+        config.data &&
+        typeof config.data === 'object' &&
+        typeof config.data.append === 'function';
+      if (looksLikeFormData) {
+        delete config.headers['Content-Type'];
+        delete config.headers['content-type'];
       }
     } catch (error) {
       console.error('Error getting token:', error);

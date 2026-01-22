@@ -51,6 +51,7 @@ exports.getMentorReviews = asyncHandler(async (req, res, next) => {
     rating: review.rating,
     text: review.text,
     createdAt: review.createdAt,
+    reviewerId: review.userId?._id,
     reviewerName: review.userId?.name || 'Anonymous',
     reviewerAvatar: review.userId?.avatar || '',
   }));
@@ -100,6 +101,36 @@ exports.upsertMentorReview = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     success: true,
     message: 'Review submitted successfully',
+    rating: summary.avg,
+    ratingCount: summary.count,
+  });
+});
+
+// @desc    Delete mentor review
+// @route   DELETE /api/users/mentors/:id/reviews
+// @access  Private
+exports.deleteMentorReview = asyncHandler(async (req, res, next) => {
+  const mentor = await User.findById(req.params.id);
+  if (!mentor || mentor.role !== 'mentor') {
+    return next(new ErrorResponse('Mentor not found', 404));
+  }
+
+  const review = await MentorReview.findOne({
+    mentorId: req.params.id,
+    userId: req.user._id,
+  });
+
+  if (!review) {
+    return next(new ErrorResponse('Review not found', 404));
+  }
+
+  await review.deleteOne();
+
+  const summary = await updateMentorRating(mentor._id);
+
+  res.status(200).json({
+    success: true,
+    message: 'Review deleted successfully',
     rating: summary.avg,
     ratingCount: summary.count,
   });

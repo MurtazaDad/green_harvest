@@ -43,10 +43,39 @@ export const updateAvatar = async (avatarUrl) => {
 // Upload avatar file
 export const uploadAvatar = async (formData) => {
   try {
-    const response = await api.post('/users/avatar/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    const { API_BASE_URL } = require('../config/api');
+    const baseUrl = API_BASE_URL.replace(/\/api\/?$/, '');
+    const token = await (async () => {
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        return await AsyncStorage.getItem('authToken');
+      } catch (e) {
+        return null;
+      }
+    })();
+
+    const res = await fetch(`${API_BASE_URL}/users/avatar/upload`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: formData,
     });
-    return response.avatar;
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const message =
+        data?.error ||
+        data?.message ||
+        `Request failed with status ${res.status}`;
+      throw new Error(message);
+    }
+
+    const rawUrl = data.avatar || data.imageUrl || data.url || data.path;
+    if (!rawUrl) return rawUrl;
+    if (rawUrl.startsWith('http')) return rawUrl;
+    if (rawUrl.startsWith('/uploads')) return `${baseUrl}${rawUrl}`;
+    return rawUrl;
   } catch (error) {
     throw new Error(error.message || 'Failed to upload avatar');
   }
@@ -99,6 +128,16 @@ export const submitMentorReview = async (mentorId, rating, text) => {
     return response;
   } catch (error) {
     throw new Error(error.message || 'Failed to submit review');
+  }
+};
+
+// Delete mentor review
+export const deleteMentorReview = async (mentorId) => {
+  try {
+    const response = await api.delete(`/users/mentors/${mentorId}/reviews`);
+    return response;
+  } catch (error) {
+    throw new Error(error.message || 'Failed to delete review');
   }
 };
 

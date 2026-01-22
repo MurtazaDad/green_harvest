@@ -98,7 +98,8 @@ exports.uploadAvatar = asyncHandler(async (req, res, next) => {
   }
 
   const user = await User.findById(req.user._id);
-  const avatarUrl = `https://m9vs3vjx-5000.asse.devtunnels.ms/uploads/${req.file.filename}`;
+  const baseUrl = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+  const avatarUrl = `${baseUrl}/uploads/${req.file.filename}`;
   user.avatar = avatarUrl;
   await user.save();
 

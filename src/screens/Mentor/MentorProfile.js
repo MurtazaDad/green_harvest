@@ -13,10 +13,12 @@ import {
   ActivityIndicator,
   Modal,
   Linking,
+  Alert,
 } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
 import * as userService from '../../services/userService';
+import { useAuthContext } from '../../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
@@ -30,6 +32,7 @@ export default function MentorProfile() {
   const route = useRoute();
   const mentor = route.params || {};
   const mentorId = mentor._id || mentor.id;
+  const { user } = useAuthContext();
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -37,6 +40,7 @@ export default function MentorProfile() {
   const [reviews, setReviews] = useState([]);
   const [selectedRating, setSelectedRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
+  const [editingReview, setEditingReview] = useState(false);
   const [showImage, setShowImage] = useState(false);
   const [showReviews, setShowReviews] = useState(false);
 
@@ -91,10 +95,11 @@ export default function MentorProfile() {
       }));
       setSelectedRating(0);
       setReviewText('');
+      setEditingReview(false);
       Toast.show({
         type: 'success',
-        text1: 'Review Submitted',
-        text2: 'Thanks for your feedback!',
+        text1: editingReview ? 'Review Updated' : 'Review Submitted',
+        text2: editingReview ? 'Your review has been updated.' : 'Thanks for your feedback!',
         position: 'top',
       });
     } catch (error) {
@@ -107,6 +112,58 @@ export default function MentorProfile() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleEditReview = (item) => {
+    setSelectedRating(item.rating || 0);
+    setReviewText(item.text || '');
+    setEditingReview(true);
+    setShowReviews(false);
+  };
+
+  const handleCancelEdit = () => {
+    setSelectedRating(0);
+    setReviewText('');
+    setEditingReview(false);
+  };
+
+  const handleDeleteReview = () => {
+    Alert.alert('Delete Review', 'Do you want to delete your review?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const response = await userService.deleteMentorReview(mentorId);
+            const reviewData = await userService.getMentorReviews(mentorId);
+            setReviews(reviewData);
+            setMentorData((prev) => ({
+              ...prev,
+              mentorProfile: {
+                ...(prev?.mentorProfile || {}),
+                rating: Number(response.rating || prev?.mentorProfile?.rating || 0),
+                ratingCount: Number(response.ratingCount || prev?.mentorProfile?.ratingCount || 0),
+              },
+            }));
+            handleCancelEdit();
+            Toast.show({
+              type: 'success',
+              text1: 'Review Deleted',
+              text2: 'Your review has been deleted.',
+              position: 'top',
+            });
+          } catch (error) {
+            Toast.show({
+              type: 'error',
+              text1: 'Delete Failed',
+              text2: error.message || 'Could not delete review.',
+              position: 'top',
+            });
+          }
+        },
+      },
+    ]);
   };
 
   const openDialer = () => {
@@ -216,6 +273,7 @@ export default function MentorProfile() {
         {/* Rate & Review */}
         <View style={styles.rateCard}>
           <Text style={styles.rateTitle}>Rate & Review</Text>
+          {editingReview ? <Text style={styles.editHint}>Editing your review</Text> : null}
           <View style={styles.rateRow}>
             {[1, 2, 3, 4, 5].map((star) => (
               <Pressable key={star} onPress={() => setSelectedRating(star)}>
@@ -243,9 +301,14 @@ export default function MentorProfile() {
             disabled={submitting}
           >
             <Text style={styles.rateBtnText}>
-              {submitting ? 'Submitting...' : 'Submit Review'}
+              {submitting ? 'Submitting...' : editingReview ? 'Update Review' : 'Submit Review'}
             </Text>
           </Pressable>
+          {editingReview ? (
+            <Pressable style={styles.cancelEditBtn} onPress={handleCancelEdit}>
+              <Text style={styles.cancelEditText}>Cancel Edit</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <Pressable style={styles.reviewsLink} onPress={() => setShowReviews(true)}>
@@ -280,22 +343,35 @@ export default function MentorProfile() {
             <FlatList
               data={reviews}
               keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
-                <View style={styles.reviewRow}>
-                  <View style={styles.reviewAvatar}>
-                    {item.reviewerAvatar ? (
-                      <Image source={{ uri: item.reviewerAvatar }} style={styles.reviewAvatarImg} />
-                    ) : (
-                      <Text style={styles.reviewAvatarText}>👤</Text>
-                    )}
+              renderItem={({ item }) => {
+                const isOwnReview = String(item.reviewerId || '') === String(user?._id || user?.id || '');
+                return (
+                  <View style={styles.reviewRow}>
+                    <View style={styles.reviewAvatar}>
+                      {item.reviewerAvatar ? (
+                        <Image source={{ uri: item.reviewerAvatar }} style={styles.reviewAvatarImg} />
+                      ) : (
+                        <Text style={styles.reviewAvatarText}>👤</Text>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.revUser}>{item.reviewerName}</Text>
+                      <Text style={styles.revStars}>{'⭐'.repeat(item.rating)}</Text>
+                      <Text style={styles.revText}>{item.text || 'No review text'}</Text>
+                      {isOwnReview ? (
+                        <View style={styles.reviewActionRow}>
+                          <Pressable style={styles.reviewActionBtn} onPress={() => handleEditReview(item)}>
+                            <Text style={styles.reviewActionText}>Edit</Text>
+                          </Pressable>
+                          <Pressable style={styles.reviewActionBtn} onPress={handleDeleteReview}>
+                            <Text style={[styles.reviewActionText, styles.reviewActionDelete]}>Delete</Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                    </View>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.revUser}>{item.reviewerName}</Text>
-                    <Text style={styles.revStars}>{'⭐'.repeat(item.rating)}</Text>
-                    <Text style={styles.revText}>{item.text || 'No review text'}</Text>
-                  </View>
-                </View>
-              )}
+                );
+              }}
               ListEmptyComponent={
                 <View style={styles.emptyReviews}>
                   <Text style={styles.emptyText}>No reviews yet</Text>
@@ -397,6 +473,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   rateTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginBottom: 10 },
+  editHint: { fontSize: 12, color: '#64748b', marginBottom: 6 },
   rateRow: { flexDirection: 'row', gap: 6, marginBottom: 12 },
   rateStar: { fontSize: 28, color: '#cbd5e1' },
   rateStarActive: { color: '#f59e0b' },
@@ -423,6 +500,15 @@ const styles = StyleSheet.create({
   rateBtnText: { color: '#fff', fontWeight: '800' },
   rateBtnPressed: { opacity: 0.85 },
   rateBtnDisabled: { opacity: 0.6 },
+  cancelEditBtn: {
+    marginTop: 8,
+    borderRadius: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#0fbf7f',
+  },
+  cancelEditText: { color: '#0f766e', fontWeight: '800' },
   reviewsLink: {
     marginTop: 4,
     backgroundColor: '#e0f2fe',
@@ -478,6 +564,16 @@ const styles = StyleSheet.create({
   revUser: { fontWeight: '800', color: '#0f172a' },
   revStars: { fontSize: 12, color: '#f59e0b', marginTop: 2 },
   revText: { color: '#334155', fontSize: 13, marginTop: 4 },
+  reviewActionRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  reviewActionBtn: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  reviewActionText: { fontWeight: '800', fontSize: 12, color: '#0f172a' },
+  reviewActionDelete: { color: '#dc2626' },
   revsCont: { paddingVertical: 12 },
   emptyReviews: { paddingVertical: 20, alignItems: 'center' },
   emptyText: { color: '#64748b', fontWeight: '600' },

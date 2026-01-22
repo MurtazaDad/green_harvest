@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, Modal } from 'react-native';
+import { SafeAreaView, View, Text, StyleSheet, Pressable, ScrollView, TextInput, Image, Modal, Alert } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { useCart } from '../../context/CartContext';
 import { useReviews } from '../../context/ReviewContext';
+import { useAuthContext } from '../../context/AuthContext';
 import * as productService from '../../services/productService';
 
 export default function ProductDetail() {
@@ -11,10 +12,12 @@ export default function ProductDetail() {
   const route = useRoute();
   const product = route.params?.product;
   const { addToCart } = useCart();
-  const { addReview, getProductReviews } = useReviews();
+  const { user } = useAuthContext();
+  const { addReview, updateReview, deleteReview, getProductReviews } = useReviews();
 
   const [selectedRating, setSelectedRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
+  const [editingReviewId, setEditingReviewId] = useState(null);
   const [productDetail, setProductDetail] = useState(product || null);
   const [showImagePreview, setShowImagePreview] = useState(false);
 
@@ -145,15 +148,26 @@ export default function ProductDetail() {
 
     try {
       const productId = productData._id || productData.id;
-      await addReview(productId, selectedRating, reviewText);
+      if (editingReviewId) {
+        await updateReview(editingReviewId, productId, selectedRating, reviewText);
+        Toast.show({
+          type: 'success',
+          text1: 'Updated',
+          text2: 'Your review has been updated.',
+          position: 'top',
+        });
+      } else {
+        await addReview(productId, selectedRating, reviewText);
+        Toast.show({
+          type: 'success',
+          text1: 'Thank you!',
+          text2: 'Your rating & review has been added.',
+          position: 'top',
+        });
+      }
       setSelectedRating(0);
       setReviewText('');
-      Toast.show({
-        type: 'success',
-        text1: 'Thank you!',
-        text2: 'Your rating & review has been added.',
-        position: 'top',
-      });
+      setEditingReviewId(null);
     } catch (error) {
       Toast.show({
         type: 'error',
@@ -162,6 +176,51 @@ export default function ProductDetail() {
         position: 'top',
       });
     }
+  };
+
+  const handleEditReview = (item) => {
+    setSelectedRating(item.rating || 0);
+    setReviewText(item.text || '');
+    setEditingReviewId(item.id);
+  };
+
+  const handleCancelEdit = () => {
+    setSelectedRating(0);
+    setReviewText('');
+    setEditingReviewId(null);
+  };
+
+  const handleDeleteReview = (reviewId) => {
+    if (!productData) return;
+    Alert.alert('Delete Review', 'Are you sure you want to delete your review?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const productId = productData._id || productData.id;
+            await deleteReview(reviewId, productId);
+            if (editingReviewId === reviewId) {
+              handleCancelEdit();
+            }
+            Toast.show({
+              type: 'success',
+              text1: 'Deleted',
+              text2: 'Your review has been deleted.',
+              position: 'top',
+            });
+          } catch (error) {
+            Toast.show({
+              type: 'error',
+              text1: 'Error',
+              text2: error.message || 'Failed to delete review',
+              position: 'top',
+            });
+          }
+        },
+      },
+    ]);
   };
 
   const renderStars = (value, size = 18) => {
@@ -273,6 +332,9 @@ export default function ProductDetail() {
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Rate & Review</Text>
+          {editingReviewId ? (
+            <Text style={styles.editHint}>Editing your review</Text>
+          ) : null}
 
           <Text style={styles.subLabel}>Your Rating</Text>
           <View style={styles.interactiveStars}>
@@ -301,19 +363,25 @@ export default function ProductDetail() {
           />
 
           <Pressable style={[styles.actionBtn, styles.primaryBtn]} onPress={handleSubmitReview}>
-            <Text style={styles.actionText}>Submit Review</Text>
+            <Text style={styles.actionText}>{editingReviewId ? 'Update Review' : 'Submit Review'}</Text>
           </Pressable>
+          {editingReviewId ? (
+            <Pressable style={[styles.actionBtn, styles.secondaryBtn]} onPress={handleCancelEdit}>
+              <Text style={[styles.actionText, styles.secondaryText]}>Cancel Edit</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Customer Reviews</Text>
           {reviewData.reviews.length === 0 ? (
-            <Text style={styles.emptyReviews}>Abhi tak koi review nahi hai.</Text>
+            <Text style={styles.emptyReviews}>No reviews yet.</Text>
           ) : (
             reviewData.reviews.map(item => {
               const reviewerName = item.farmerName || 'Anonymous';
               const reviewerAvatar = item.farmerAvatar || null;
               const reviewerInitial = reviewerName.charAt(0).toUpperCase();
+              const isOwnReview = String(item.farmerId || '') === String(user?._id || user?.id || '');
 
               return (
                 <View key={item.id} style={styles.reviewCard}>
@@ -336,6 +404,16 @@ export default function ProductDetail() {
                     </View>
                   </View>
                   {item.text ? <Text style={styles.reviewBody}>{item.text}</Text> : null}
+                  {isOwnReview ? (
+                    <View style={styles.reviewActions}>
+                      <Pressable style={styles.reviewActionBtn} onPress={() => handleEditReview(item)}>
+                        <Text style={styles.reviewActionText}>Edit</Text>
+                      </Pressable>
+                      <Pressable style={styles.reviewActionBtn} onPress={() => handleDeleteReview(item.id)}>
+                        <Text style={[styles.reviewActionText, styles.reviewActionDelete]}>Delete</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
                 </View>
               );
             })
@@ -615,6 +693,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     color: '#000',
   },
+  editHint: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 6,
+  },
   emptyReviews: {
     fontSize: 13,
     color: '#6b7280',
@@ -673,6 +756,26 @@ const styles = StyleSheet.create({
     color: '#374151',
     lineHeight: 18,
     marginTop: 4,
+  },
+  reviewActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
+  reviewActionBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  reviewActionText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  reviewActionDelete: {
+    color: '#dc2626',
   },
   previewBackdrop: {
     flex: 1,

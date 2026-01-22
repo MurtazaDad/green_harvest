@@ -187,7 +187,8 @@ exports.updateReview = asyncHandler(async (req, res, next) => {
   if (rating) review.rating = rating;
   if (text !== undefined) review.text = text;
 
-  review.status = 'pending'; // Reset to pending for moderation
+  review.status = 'approved';
+  review.approvedAt = Date.now();
   await review.save();
 
   // Update product rating

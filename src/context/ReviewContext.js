@@ -14,6 +14,38 @@ export const ReviewProvider = ({ children }) => {
     storeRef.current = store;
   }, [store]);
 
+  const refreshReviews = useCallback(async (productId) => {
+    const response = await reviewService.getProductReviews(productId);
+    if (response.reviews && response.summary) {
+      setStore(prev => ({
+        ...prev,
+        [productId]: {
+          rating: response.summary.averageRating,
+          count: response.summary.totalReviews,
+          reviews: response.reviews.map(r => {
+            const farmerInfo = r.farmerId;
+            const farmerName = typeof farmerInfo === 'object' && farmerInfo !== null
+              ? farmerInfo.name
+              : null;
+            const farmerAvatar = typeof farmerInfo === 'object' && farmerInfo !== null
+              ? farmerInfo.avatar
+              : null;
+
+            return {
+              id: r._id || r.id,
+              rating: r.rating,
+              text: r.text,
+              createdAt: r.createdAt,
+              farmerId: farmerInfo?._id || farmerInfo || null,
+              farmerName: farmerName || 'Anonymous',
+              farmerAvatar: farmerAvatar || null,
+            };
+          }),
+        },
+      }));
+    }
+  }, []);
+
   const addReview = useCallback(async (productId, rating, text, orderId) => {
     try {
       const review = await reviewService.createReview({
@@ -27,36 +59,7 @@ export const ReviewProvider = ({ children }) => {
       // This ensures we have the latest data with farmer name and avatar
       setTimeout(async () => {
         try {
-          const response = await reviewService.getProductReviews(productId);
-          if (response.reviews && response.summary) {
-            setStore(prev => ({
-              ...prev,
-              [productId]: {
-                rating: response.summary.averageRating,
-                count: response.summary.totalReviews,
-                reviews: response.reviews.map(r => {
-                  // Extract farmer info (can be populated object or just ID)
-                  const farmerInfo = r.farmerId;
-                  const farmerName = typeof farmerInfo === 'object' && farmerInfo !== null 
-                    ? farmerInfo.name 
-                    : null;
-                  const farmerAvatar = typeof farmerInfo === 'object' && farmerInfo !== null 
-                    ? farmerInfo.avatar 
-                    : null;
-
-                  return {
-                    id: r._id || r.id,
-                    rating: r.rating,
-                    text: r.text,
-                    createdAt: r.createdAt,
-                    farmerId: farmerInfo?._id || farmerInfo || null,
-                    farmerName: farmerName || 'Anonymous',
-                    farmerAvatar: farmerAvatar || null,
-                  };
-                }),
-              },
-            }));
-          }
+          await refreshReviews(productId);
         } catch (error) {
           console.error('Error refreshing reviews after add:', error);
           // Fallback: update local store with available data
@@ -98,7 +101,17 @@ export const ReviewProvider = ({ children }) => {
     } catch (error) {
       throw error;
     }
-  }, []);
+  }, [refreshReviews]);
+
+  const updateReview = useCallback(async (reviewId, productId, rating, text) => {
+    await reviewService.updateReview(reviewId, { rating, text });
+    await refreshReviews(productId);
+  }, [refreshReviews]);
+
+  const deleteReview = useCallback(async (reviewId, productId) => {
+    await reviewService.deleteReview(reviewId);
+    await refreshReviews(productId);
+  }, [refreshReviews]);
 
   const getProductReviews = useCallback((productId, forceFetch = false) => {
     // Return cached data immediately if available and not forcing fetch
@@ -162,10 +175,12 @@ export const ReviewProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       addReview,
+      updateReview,
+      deleteReview,
       getProductReviews,
       store,
     }),
-    [addReview, getProductReviews, store],
+    [addReview, updateReview, deleteReview, getProductReviews, store],
   );
 
   return (

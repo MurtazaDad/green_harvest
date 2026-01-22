@@ -151,6 +151,14 @@ exports.getProduct = asyncHandler(async (req, res, next) => {
 exports.createProduct = asyncHandler(async (req, res, next) => {
   // Map frontend fields to backend schema
   const quantity = req.body.quantity || req.body.stock || 0;
+  const imageValue =
+    req.body.image ||
+    req.body.imageUrl ||
+    req.body.imageUri ||
+    null;
+  const imagesValue =
+    req.body.images ||
+    (imageValue ? [imageValue] : []);
   const productData = {
     sellerId: req.user._id,
     createdBy: req.user._id,
@@ -163,7 +171,7 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
     // If quantity is 0, set status to inactive automatically
     status: quantity === 0 || quantity <= 0 ? 'inactive' : (req.body.status || 'active'),
     category: req.body.category,
-    images: req.body.images || (req.body.image ? [req.body.image] : []),
+    images: imagesValue,
     emoji: req.body.emoji,
     tags: req.body.tags || [],
     lowStockThreshold: req.body.lowStockThreshold,
@@ -215,6 +223,12 @@ exports.updateProduct = asyncHandler(async (req, res, next) => {
   }
   if (req.body.image !== undefined) {
     updateData.images = req.body.image ? [req.body.image] : [];
+  }
+  if (req.body.imageUrl !== undefined) {
+    updateData.images = req.body.imageUrl ? [req.body.imageUrl] : [];
+  }
+  if (req.body.imageUri !== undefined) {
+    updateData.images = req.body.imageUri ? [req.body.imageUri] : [];
   }
   if (req.body.images !== undefined) updateData.images = req.body.images;
   if (req.body.category !== undefined) updateData.category = req.body.category;
@@ -327,7 +341,8 @@ exports.uploadProductImage = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse('Product image file is required', 400));
   }
 
-  const imageUrl = `https://m9vs3vjx-5000.asse.devtunnels.ms/uploads/${req.file.filename}`;
+  const baseUrl = process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get('host')}`;
+  const imageUrl = `${baseUrl}/uploads/${req.file.filename}`;
 
   res.status(200).json({
     success: true,

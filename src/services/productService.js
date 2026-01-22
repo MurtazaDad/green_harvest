@@ -101,10 +101,39 @@ export const getSellerProducts = async (sellerId, filter = 'All') => {
 // Upload product image
 export const uploadProductImage = async (formData) => {
   try {
-    const response = await api.post('/products/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    const { API_BASE_URL } = require('../config/api');
+    const baseUrl = API_BASE_URL.replace(/\/api\/?$/, '');
+    const token = await (async () => {
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        return await AsyncStorage.getItem('authToken');
+      } catch (e) {
+        return null;
+      }
+    })();
+
+    const res = await fetch(`${API_BASE_URL}/products/upload`, {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: formData,
     });
-    return response.imageUrl;
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const message =
+        data?.error ||
+        data?.message ||
+        `Request failed with status ${res.status}`;
+      throw new Error(message);
+    }
+
+    const rawUrl = data.imageUrl || data.url || data.path;
+    if (!rawUrl) return rawUrl;
+    if (rawUrl.startsWith('http')) return rawUrl;
+    if (rawUrl.startsWith('/uploads')) return `${baseUrl}${rawUrl}`;
+    return rawUrl;
   } catch (error) {
     throw new Error(error.message || 'Failed to upload product image');
   }
