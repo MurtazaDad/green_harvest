@@ -21,7 +21,7 @@ const STATUS_FILTERS = [
   { key: 'delivered', label: 'Delivered' },
   { key: 'cancelled', label: 'Cancelled' },
   { key: 'returned', label: 'Returned' },
-  { key: 'complaint', label: 'Complaints' },
+  
 ];
 
 const STATUS_LABELS = {

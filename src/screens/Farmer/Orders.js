@@ -33,7 +33,7 @@ const STATUS_LABELS = {
   delivered: 'Delivered',
   cancelled: 'Cancelled',
   returned: 'Returned',
-  complaint: 'Complaint',
+ 
   return_requested: 'Return Requested',
   return_approved: 'Return Approved',
   return_rejected: 'Return Rejected',
@@ -47,7 +47,7 @@ const FILTERS = [
   { key: 'delivered', label: 'Delivered' },
   { key: 'cancelled', label: 'Cancelled' },
   { key: 'returned', label: 'Returned' },
-  { key: 'complaint', label: 'Complaints' },
+ 
 ];
 
 export default function Orders() {
