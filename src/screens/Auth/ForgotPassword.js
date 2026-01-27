@@ -18,12 +18,12 @@ import { useNavigation } from '@react-navigation/native';
 import * as authService from '../../services/authService';
 
 const SECURITY_QUESTIONS = [
-  { id: 'nickname', question: 'Aapka nickname kya hai?', placeholder: 'Enter your nickname' },
-  { id: 'bestFriend', question: 'Aapke best friend ka naam kya hai?', placeholder: 'Enter best friend name' },
-  { id: 'oldSchool', question: 'Aapke purane school ka naam kya hai?', placeholder: 'Enter old school name' },
-  { id: 'birthPlace', question: 'Aap kahan paida hue the?', placeholder: 'Enter birth place' },
-  { id: 'favoriteFood', question: 'Aapka favorite khana kya hai?', placeholder: 'Enter favorite food' },
-  { id: 'petName', question: 'Aapke pet ka naam kya hai? (agar hai)', placeholder: 'Enter pet name' },
+  { id: 'nickname', question: 'What is your nickname?', placeholder: 'Enter your nickname' },
+  { id: 'bestFriend', question: 'What is your best friend’s name?', placeholder: 'Enter best friend name' },
+  { id: 'oldSchool', question: 'What is the name of your old (previous) school?', placeholder: 'Enter old school name' },
+  { id: 'birthPlace', question: 'Where were you born?', placeholder: 'Enter birth place' },
+  { id: 'favoriteFood', question: 'What is your favorite food?', placeholder: 'Enter favorite food' },
+  { id: 'petName', question: 'What is your pet’s name? (if you have one)', placeholder: 'Enter pet name' },
 ];
 
 export default function ForgotPassword() {
