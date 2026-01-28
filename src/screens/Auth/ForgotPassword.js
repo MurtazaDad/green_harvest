@@ -169,7 +169,7 @@ export default function ForgotPassword() {
       <TextInput
         placeholder="Email"
         placeholderTextColor="#e7e7e7"
-        style={[styles.input, { color: '#000' }]}
+        style={[styles.input, { color: '#fff' }]}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
