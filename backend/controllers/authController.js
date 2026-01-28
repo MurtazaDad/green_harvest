@@ -160,12 +160,12 @@ exports.forgotPassword = asyncHandler(async (req, res, next) => {
 
   // Get question text based on questionId
   const questionMap = {
-    nickname: 'Aapka nickname kya hai?',
-    bestFriend: 'Aapke best friend ka naam kya hai?',
-    oldSchool: 'Aapke purane school ka naam kya hai?',
-    birthPlace: 'Aap kahan paida hue the?',
-    favoriteFood: 'Aapka favorite khana kya hai?',
-    petName: 'Aapke pet ka naam kya hai? (agar hai)',
+    nickname: 'What is your nickname?',
+    bestFriend: 'What is your best friend’s name?',
+    oldSchool: 'What is the name of your old (previous) school?',
+    birthPlace: 'Where were you born?',
+    favoriteFood: 'What is your favorite food?',
+    petName: 'What is your pet’s name? (if you have one)',
   };
 
   const questionText = questionMap[user.securityQuestion.questionId] || 'Security question';
