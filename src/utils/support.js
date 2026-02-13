@@ -1,7 +1,7 @@
 import { Alert, Linking } from 'react-native';
 
 // TODO: Change this to your real support WhatsApp number (with country code)
-const SUPPORT_WHATSAPP_NUMBER = '+911234567890';
+const SUPPORT_WHATSAPP_NUMBER = '03246999692';
 const DEFAULT_MESSAGE = 'Hello, I need help with my Green Harvest account.';
 
 export const openSupportWhatsApp = async () => {
