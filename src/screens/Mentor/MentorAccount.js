@@ -137,7 +137,7 @@ export default function MentorAccount() {
     try {
       const result = await launchImageLibrary({
         mediaType: 'photo',
-        includeBase64: false,
+        includeBase64: true,
         quality: 0.8,
         selectionLimit: 1,
       });
@@ -164,23 +164,29 @@ export default function MentorAccount() {
         return;
       }
 
-      const fileName = asset.fileName || `avatar_${Date.now()}.jpg`;
-      const formData = new FormData();
-      formData.append('avatar', {
-        uri: asset.uri,
-        name: fileName,
-        type: asset.type || 'image/jpeg',
-      });
+      const base64 = asset.base64;
+      if (!base64) {
+        Toast.show({
+          type: 'error',
+          text1: 'Image Error',
+          text2: 'Image data missing. Please pick another image.',
+          position: 'top',
+        });
+        return;
+      }
+
+      const mimeType = asset.type || 'image/jpeg';
+      const dataUri = `data:${mimeType};base64,${base64}`;
 
       setLoading(true);
-      const avatarUrl = await userService.uploadAvatar(formData);
-      setForm((prev) => ({ ...prev, photo: avatarUrl }));
-      setSavedForm((prev) => ({ ...prev, photo: avatarUrl }));
-      updateUser({ ...user, avatar: avatarUrl });
+      await userService.updateAvatar(dataUri);
+      setForm((prev) => ({ ...prev, photo: dataUri }));
+      setSavedForm((prev) => ({ ...prev, photo: dataUri }));
+      updateUser({ ...user, avatar: dataUri });
       Toast.show({
         type: 'success',
         text1: 'Photo Updated',
-        text2: 'Profile photo uploaded successfully.',
+        text2: 'Profile photo saved successfully.',
         position: 'top',
       });
     } catch (error) {

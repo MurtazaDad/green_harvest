@@ -467,7 +467,7 @@ export default function FarmerDashboard() {
             )
           }
           renderItem={renderProduct}
-          keyExtractor={item => item._id || item.id}
+          // keyExtractor={item => item._id || item.id}
           numColumns={2}
           columnWrapperStyle={styles.productRow}
           ListHeaderComponent={renderDashboardHeader}

@@ -78,10 +78,10 @@ export default function SellerProductForm() {
     launchImageLibrary(
       {
         mediaType: 'photo',
-        quality: 0.5, // Reduced quality to reduce file size
-        maxWidth: 800, // Limit image width
-        maxHeight: 800, // Limit image height
-        includeBase64: false,
+        quality: 0.5,
+        maxWidth: 800,
+        maxHeight: 800,
+        includeBase64: true,
       },
       async response => {
         if (response.didCancel) {
@@ -109,20 +109,24 @@ export default function SellerProductForm() {
 
         try {
           setImageUploading(true);
-          const fileName = asset.fileName || `product_${Date.now()}.jpg`;
-          const formData = new FormData();
-          formData.append('image', {
-            uri: asset.uri,
-            name: fileName,
-            type: asset.type || 'image/jpeg',
-          });
-          const imageUrl = await productService.uploadProductImage(formData);
-          setImageUri(imageUrl);
+          const base64 = asset.base64;
+          if (!base64) {
+            Toast.show({
+              type: 'error',
+              text1: 'Error',
+              text2: 'Image data missing. Please pick another image.',
+              position: 'top',
+            });
+            return;
+          }
+          const mimeType = asset.type || 'image/jpeg';
+          const dataUri = `data:${mimeType};base64,${base64}`;
+          setImageUri(dataUri);
           setImageChanged(true);
           Toast.show({
             type: 'success',
-            text1: 'Image Uploaded',
-            text2: 'Product image uploaded successfully.',
+            text1: 'Image Updated',
+            text2: 'Product image ready to save.',
             position: 'top',
           });
         } catch (error) {
@@ -622,5 +626,4 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
 });
-
 

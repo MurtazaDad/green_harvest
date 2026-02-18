@@ -72,7 +72,7 @@ export default function FarmerProfile() {
       {
         mediaType: 'photo',
         quality: 0.7,
-        includeBase64: false,
+        includeBase64: true,
       },
       async response => {
         if (response.didCancel) {
@@ -100,19 +100,24 @@ export default function FarmerProfile() {
 
         try {
           setAvatarUploading(true);
-          const fileName = asset.fileName || `avatar_${Date.now()}.jpg`;
-          const formData = new FormData();
-          formData.append('avatar', {
-            uri: asset.uri,
-            name: fileName,
-            type: asset.type || 'image/jpeg',
-          });
-          const avatarUrl = await userService.uploadAvatar(formData);
-          setAvatar(avatarUrl);
+          const base64 = asset.base64;
+          if (!base64) {
+            Toast.show({
+              type: 'error',
+              text1: 'Error',
+              text2: 'Image data missing. Please pick another image.',
+              position: 'top',
+            });
+            return;
+          }
+          const mimeType = asset.type || 'image/jpeg';
+          const dataUri = `data:${mimeType};base64,${base64}`;
+          await userService.updateAvatar(dataUri);
+          setAvatar(dataUri);
           Toast.show({
             type: 'success',
             text1: 'Photo Updated',
-            text2: 'Profile photo uploaded successfully.',
+            text2: 'Profile photo saved successfully.',
             position: 'top',
           });
         } catch (error) {
